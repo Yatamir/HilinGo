@@ -1273,6 +1273,22 @@ export function trailEveryday(raw, common){
   }
   return best ? best.text : '';
 }
+// An everyday word one letter away beats a rare dictionary form.
+// מפחן and מבחון are מבחן; a word that is already spelled right is handled earlier.
+export function everydayNear(raw, common){
+  const joined = heFold(String(raw || '').replace(/[^\u05D0-\u05EA]/g, ''));
+  if (joined.length < 3) return '';
+  const rank = commonRank(common);
+  if (!rank.size || rank.has(joined)) return '';
+  let best = null;
+  for (const [key, row] of rank) {
+    if (!key || key.length < 3 || Math.abs(key.length - joined.length) > 1) continue;
+    const d = edits(joined, key, 1);
+    if (d > 1) continue;
+    if (!best || d < best.d || (d === best.d && row.at < best.at)) best = { text: row.text, d, at: row.at };
+  }
+  return best ? best.text : '';
+}
 export function learnRescore(raw, words, opts){
   const original = String(raw || '').replace(/[^\u05D0-\u05EA\s]/g, '').replace(/\s+/g, ' ').trim();
   const rawTokens = heToks(original);
@@ -1294,6 +1310,8 @@ export function learnRescore(raw, words, opts){
   if (trailed) return { text: trailed, best: trailed, score: 'trail', candidates: 1, commit: true, ask: [] };
   const exact = dictSurface(words, joined, joinedRaw);
   if (exact && heFold(exact.replace(/\s/g, '')) === joined) return { text: exact, best: exact, score: 0, candidates: 1, commit: true, ask: [] };
+  const near = everydayNear(joined, common);
+  if (near) return { text: near, best: near, score: 'near', candidates: 1, commit: true, ask: [] };
   const skHit = resolveHebrew(joined, joined[0], words);
   if (!skHit.tooShort && skHit.text && skHit.candidates.length === 1 && hebSkeleton(skHit.text) === hebSkeleton(joined)) {
     return { text: skHit.text, best: skHit.text, score: 0, candidates: 1, commit: true, ask: [] };

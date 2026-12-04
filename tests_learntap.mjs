@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.25 — the learning target mic starts like the game translation tap.
+ * HilinGo v4.13.26 — the learning target mic starts like the game translation tap.
  *   node tests_learntap.mjs
  */
 import { chromium } from 'playwright-core';

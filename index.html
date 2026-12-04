@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.27" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.28" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -279,8 +279,13 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 #learnGuess{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 #learnGuess.hidden{display:none}
 #learnGuess p{margin:0;font-weight:800}
-#learnGuess button{font:inherit;font-size:22px;font-weight:800;border:0;border-radius:16px;padding:12px 14px;background:#4060E0;color:#fff}
-#learnGuess button.again{background:var(--bad)}
+#learnGuess button{font:inherit;font-size:30px;font-weight:800;border:0;border-radius:18px;padding:14px 16px;min-height:64px;background:#4060E0;color:#fff}
+#learnGuess button.again{background:var(--bad);color:#fff;font-size:22px;min-height:56px}
+#gamePick{position:fixed;z-index:28;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));background:#fff;border-radius:24px;padding:16px;box-shadow:0 12px 40px rgba(42,33,82,.28);display:flex;flex-direction:column;gap:10px}
+#gamePick.hidden{display:none}
+#gamePick p{margin:0;font-size:22px;font-weight:800;text-align:center}
+#gamePick button{font:inherit;font-size:32px;font-weight:800;border:0;border-radius:18px;min-height:68px;background:#4060E0;color:#fff}
+#gamePick button.again{background:var(--bad);color:#fff;font-size:22px;min-height:56px}
 .mic.cap-go{transform:scale(1.12)}
 @keyframes listenpulse{0%{box-shadow:0 0 0 0 rgba(255,91,110,.55)}70%{box-shadow:0 0 0 14px rgba(255,91,110,0)}100%{box-shadow:0 0 0 0 rgba(255,91,110,0)}}
 .mic.heard{background:var(--ok);animation:heardpop .45s ease}
@@ -829,6 +834,7 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 <div id="silentOv" class="hidden" role="dialog" aria-labelledby="silentText"><div id="silentCard"><p id="silentText"></p><button type="button" class="big" id="silentOk">בסדר</button><button type="button" class="linkbtn" id="silentHide">לא להציג שוב</button></div></div>
 <div id="endov" class="hidden" role="dialog" aria-modal="true" aria-labelledby="endTitle"><div id="confetti" aria-hidden="true"></div><div id="endbox"><button type="button" id="endClose" class="modal-x" aria-label="סגור">✕</button><div class="logo" dir="ltr" aria-hidden="true"><span class="hilin">Hilin</span><span class="go">Go</span></div><h2 id="endTitle"></h2><div id="podium"></div><p id="endRecord" class="hidden"></p><p id="endSent" class="hidden"></p><p id="endText"></p><button class="big" id="again">משחק חדש</button></div></div>
 
+<div id="gamePick" class="hidden" dir="rtl"><p id="gamePickAsk"></p><div id="gamePickBtns"></div></div>
 <div id="trOv" class="hidden" role="dialog"><div id="trCard"><p id="trFrom"></p><p id="trWord"></p><div id="trMic" aria-hidden="true">🎤</div><p id="trAsk" aria-live="polite"></p><button type="button" id="trReplay" class="hidden" dir="rtl"><span class="tr-ico" aria-hidden="true">🔊</span><span id="trReplayLbl">שמע שוב</span></button><button type="button" id="trTap" class="hidden">🎤 הקש ודבר</button><button type="button" id="trSkip" class="hidden">דלג</button><button type="button" id="trRetry" class="hidden">נסו את המיקרופון</button><p id="trMark" class="hidden"></p></div></div>
 <div id="bankov" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bankTitle"><div id="bankbox"><h2 id="bankTitle">בנק המילים שלי</h2><p id="bankNote"></p><div id="bankFilter"></div><ul id="bankList"></ul><p id="bankEmpty" class="hidden"></p><button type="button" class="big" id="bankClose">סגור</button></div></div>
 <div id="wordsov" class="hidden" role="dialog" aria-modal="true" aria-labelledby="wordsTitle">
@@ -841,11 +847,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.27"></script>
-<script src="words.js?v=4.13.27" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.27"></script>
-<script src="cat_hints.js?v=4.13.27"></script>
-<script src="learn_dict.js?v=4.13.27"></script>
+<script src="config.js?v=4.13.28"></script>
+<script src="words.js?v=4.13.28" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.28"></script>
+<script src="cat_hints.js?v=4.13.28"></script>
+<script src="learn_dict.js?v=4.13.28"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1209,7 +1215,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.27';
+const HILINGO_VERSION='4.13.28';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -1263,7 +1269,7 @@ const STR = {
   endEmpty:'הלוח התרוקן! ', endMisses:'יותר מדי החמצות ברצף. ', endManual:'המשחק הסתיים. ', letters:'אותיות', words:'מילים',
   srNA:'זיהוי דיבור לא זמין – אפשר להקליד', listening:'מקשיב…', notHeard:'לא שמעתי מילה – נסו שוב', noPerm:'אין הרשאה למיקרופון – אפשר להקליד', micBlocked:'המיקרופון חסום',
   noSpeech:'לא נשמע דיבור – מקשיב שוב…', micErr:'שגיאת מיקרופון: ', micStopped:'המיקרופון נעצר – לחצו על 🎤 כדי לדבר, או הקלידו', cantStart:'לא ניתן להפעיל מיקרופון – לחצו על 🎤', micRestart:'לחצו להפעלת המיקרופון',
-  ptt:'לחצו ודברו', pttOn:'אני מקשיב', tapToTalk:'לחצו ודברו', tapAgain:'לא שמעתי. לחצו ודברו', learnDeaf:'לא שמעתי, נסו שוב', notGot:'לא הבנתי, נסו שוב', guessAsk:'התכוונת ל...?', guessRetry:'נסו שוב',
+  ptt:'לחצו ודברו', pttOn:'אני מקשיב', tapToTalk:'לחצו ודברו', tapAgain:'לא שמעתי. לחצו ודברו', learnDeaf:'לא שמעתי, נסו שוב', notGot:'לא הבנתי, נסו שוב', guessAsk:'התכוונת ל...?', guessRetry:'לא, שוב',
   deaf:'המיקרופון נפתח אבל לא מגיע קול לזיהוי. נסו: לסגור את Safari לגמרי (Cmd+Q) ולפתוח שוב · לכבות "צלילים" במסך הפתיחה · לבדוק בהגדרות המערכת ← סאונד ← קלט שהמיקרופון הנכון נבחר.',
   hint:"💡 רמז", hintTitle:"רמז: משפט קצר שמתאר מילה באות הנדרשת (עד 3 בתור). מי שנעזר ברמז – לא נמחקת לו אות בתור הזה.", hintTag:n=>`רמז ${n}/3 · לא תימחק אות בתור הזה`, hintNone:"אין עוד רמזים לאות הזו", hintNoCat:"אין מילה כזאת באות הזו. אפשר לדלג", veil:"הסתרת הלוח",
   hintNoDel:"<span class='rules-hint'>💡 רמז</span> נעזרת ברמז – לא נמחקה אות בתור הזה", hintRestored:l=>`<span class='rules-hint'>💡 רמז</span> בשני תורות ברצף – האות ${l} חזרה ללוח`,
@@ -1694,6 +1700,7 @@ const STR = {
 };
 let LANG='he', S=STR.he, NPLAYERS=2, SOLO=false, MODE='play', LEARN_TARGET='pt', TR='';
 let trLock=false, trSpeaker=-1, trScored=false, trDeaf=false, trTarget='', trAlts=[], trTimer=0, trRestartT=0, trRestarts=0, trFroze=false, trKind='game', bankFilter='all', bankAsk=-1, trCaptureDone=false, trMissTries=0;
+let pickHold=false, pickFor=-1;
 let trPhase='off', trListenUntil=0, trHardUntil=0, trTryUntil=0, trBootTimer=0, micGapUntil=0, trSessHandled=0, trOpening=false, trStable=false, trPrevEnd=0, trInst=0, trHearT=0, trTagIdx=0, trAbortStreak=0, gameLangOk=false, gameDeaf=0, trOpenGen=0, trHeardSpeech=false, trDeafRestarts=0, trDeafT=0, trPassT=0, trFailCounted=0, trShownFrom='', trTapFails=0, trTapT=0, trCardT=0;
 // Before any startup call. applyLang() paints a saved solo record, and that
 // reads SOLO_CAP. A const later in the script is still in the temporal dead zone.
@@ -2734,7 +2741,7 @@ function clearOthers(p){
 function loop(t){
   if(!G||G.over) return;
   const dt=(t-lastT)/1000; lastT=t;
-  if(trLock){ render(); timerId=requestAnimationFrame(loop); return; }
+  if(trLock || pickHold){ render(); timerId=requestAnimationFrame(loop); return; }
   if(!paused){
     if(catChecking){ render(); timerId=requestAnimationFrame(loop); return; }
     const before=Math.ceil(G.timeLeft), p=G.turn;
@@ -3196,6 +3203,7 @@ function thawSolo(){
   soloRaf=requestAnimationFrame(soloFrame);
 }
 function startGame(){
+  hideGamePick();
   if(LANG!=='he' && !WG.hasDict(LANG)){ ensureDict(LANG).then(ok=>{ if(ok){ updateGo(); startGame(); } }); return; }
   if(soloRunning) stopSoloClock(false);
   WG.setLang(LANG);
@@ -4304,6 +4312,7 @@ async function whisperListen(r){
   try{
   r.__whisper=true;
   whisperOwns=true;
+  hideGamePick();
   clearTimeout(learnListenTimer);
   clearTimeout(trTapT); trTapT=0;
   clearTimeout(trDeafT); trDeafT=0;
@@ -4444,11 +4453,20 @@ async function whisperListen(r){
         }
       }catch(e){ diag('learn score fail '+(e&&e.message||e)); }
     }
+    let decision=null;
+    try{ decision=asrMod.hearChoice?asrMod.hearChoice(cleaned, WG.heWords?WG.heWords():[], commonHeWords()):null; }catch(e){ diag('hear choice fail '+(e&&e.message||e)); }
+    if(decision && !decision.commit && decision.ask && decision.ask.length){
+      audio=null;
+      if(dropped()){ diag('cap drop stale'); return; }
+      showLearnChoices(decision.ask, decision.why);
+      return;
+    }
+    if(decision && decision.commit && decision.text){ choice={ text:decision.text, best:decision.text, score:decision.why, candidates:0, commit:true, ask:[] }; }
     audio=null;
     if(choice.commit && choice.text && learnReal(choice.text)){ text=choice.text; learnRescored=true; }
     else if(choice.ask && choice.ask.length && !choice.commit){
       if(dropped()){ diag('cap drop stale'); return; }
-      showLearnChoices(choice.ask);
+      showLearnChoices(choice.ask, 'close');
       return;
     } else {
       diag('learn rescore drop "'+cleaned+'"');
@@ -4460,6 +4478,17 @@ async function whisperListen(r){
     const cleaned=String(text).replace(/[^\u05D0-\u05EA\s]/g,'').replace(/\s+/g,' ').trim();
     const tokens=cleaned.match(/[\u05D0-\u05EA]+/g)||[];
     const one=tokens.length===1?tokens[0]:'';
+    let decision=null;
+    try{ decision=asrMod.hearChoice?asrMod.hearChoice(cleaned, WG.heWords?WG.heWords():[], commonHeWords()):null; }catch(_){}
+    if(decision && !decision.commit && decision.ask && decision.ask.length){
+      audio=null;
+      showGamePick(typeof recFor==='number' && recFor>=0 ? recFor : G.turn, decision.ask, decision.why);
+      return;
+    }
+    if(decision && decision.commit && decision.text && WG.isWord(decision.text)){
+      text=decision.text; gameRescored=true; audio=null;
+      diag('game rescore raw="'+cleaned+'" best="'+text+'" score='+decision.why+' candidates=0');
+    } else {
     // A hear that is already a real word stays that word. Do not swap it for a sound-alike.
     const everyday=one && asrMod.everydaySurface ? (asrMod.everydaySurface(one, commonHeWords())||'') : '';
     const known=!!(one && (everyday || WG.isWord(one)));
@@ -4496,6 +4525,7 @@ async function whisperListen(r){
         text=choice.text;
         gameRescored=true;
       }
+    }
     }
   }
   audio=null;
@@ -5615,31 +5645,70 @@ function showSpeaker(text, lang){
 }
 function hideSpeaker(){ const sp=$('#learnSpeak'); if(sp) sp.classList.add('hidden'); }
 function hideLearnChoices(){ const box=$('#learnGuess'); if(box) box.classList.add('hidden'); }
-function showLearnChoices(cands){
+function showLearnChoices(cands, why){
   whisperOwns=false;
   try{ srRunning=false; learnRec=null; learnSession++; }catch(_){}
   micOff();
   try{ enterIdleNative(false); }catch(_){}
   const box=$('#learnGuess'); const ask=$('#learnGuessAsk'); const row=$('#learnGuessBtns');
   if(!box || !row){ setLearnHeard((S&&S.notGot)||''); return; }
+  const list=(cands||[]).slice(0, 3);
+  diag('pick shown '+list.join('|')+' why='+(why||'close'));
   if(ask) ask.textContent=(S&&S.guessAsk)||'התכוונת ל...?';
   row.innerHTML='';
-  (cands||[]).slice(0,3).forEach(w=>{
+  list.forEach(w=>{
     const b=document.createElement('button');
     b.type='button';
     b.textContent=w;
-    b.onclick=()=>{ hideLearnChoices(); acceptNative(w); };
+    b.onclick=()=>{ diag('pick chosen '+w); hideLearnChoices(); acceptNative(w); };
     row.appendChild(b);
   });
   const again=document.createElement('button');
   again.type='button';
   again.className='again';
-  again.textContent=(S&&S.guessRetry)||'נסו שוב';
-  again.onclick=()=>{ hideLearnChoices(); noteUserTap(); beginListen('native'); };
+  again.textContent=(S&&S.guessRetry)||'לא, שוב';
+  again.onclick=()=>{ diag('pick retry'); hideLearnChoices(); noteUserTap(); beginListen('native'); };
   row.appendChild(again);
   box.classList.remove('hidden');
   setLearnStatus((S&&S.guessAsk)||'');
   setLearnHeard((S&&S.guessAsk)||'');
+}
+function hideGamePick(){
+  pickHold=false; pickFor=-1;
+  const box=$('#gamePick'); if(box) box.classList.add('hidden');
+}
+function showGamePick(p, cands, why){
+  const box=$('#gamePick'); const ask=$('#gamePickAsk'); const row=$('#gamePickBtns');
+  if(!box || !row || !G) return;
+  const list=(cands||[]).slice(0, 3);
+  diag('pick shown '+list.join('|')+' why='+(why||'close'));
+  pickHold=true; pickFor=p;
+  if(ask) ask.textContent=(S&&S.guessAsk)||'התכוונת ל...?';
+  row.innerHTML='';
+  list.forEach(w=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=w;
+    b.onclick=()=>{
+      diag('pick chosen '+w);
+      const who=pickFor;
+      hideGamePick();
+      if(who>=0) submit(who, w, false, 'voice');
+    };
+    row.appendChild(b);
+  });
+  const again=document.createElement('button');
+  again.type='button';
+  again.className='again';
+  again.textContent=(S&&S.guessRetry)||'לא, שוב';
+  again.onclick=()=>{
+    diag('pick retry');
+    const who=pickFor;
+    hideGamePick();
+    if(who>=0 && G && !G.over && G.turn===who){ noteUserTap(); startRec(who, 'click'); }
+  };
+  row.appendChild(again);
+  box.classList.remove('hidden');
 }
 function micOff(){ [$('#learnMic'),$('#learnRepeatMic')].forEach(m=>{ if(m) m.classList.remove('on'); }); }
 function showLearnDeaf(){

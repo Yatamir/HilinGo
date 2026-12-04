@@ -1409,6 +1409,104 @@ export function learnRescore(raw, words, opts){
   // Never glue "עם לאון" into the fake word עםלאון. Keep the spaced hear and do not commit it.
   return { text: tokens.length > 1 ? original : (joinedRaw || original), best: bestShown || '', score: 'raw', candidates: seen, commit: false, ask: ask.filter(w => w !== bestShown) };
 }
+// Same consonants after the silent letters are dropped: אמנון and המנון, not בוחר and בוקר.
+function consonantCore(raw){
+  return heFold(String(raw || '')).replace(/[אעהי]/g, '');
+}
+function onlyWeakDiff(a, b){
+  const A = consonantCore(a), B = consonantCore(b);
+  return A.length >= 3 && A === B && hebSkeleton(a) === hebSkeleton(b);
+}
+function dictShown(words, folded){
+  for (const item of words || []) {
+    const shown = String(item || '').trim();
+    if (!shown) continue;
+    if (heFold(shown.replace(/\s/g, '')) === folded) return shown;
+  }
+  return '';
+}
+function pushChoice(ask, word){
+  const s = String(word || '').trim();
+  if (!s || ask.indexOf(s) >= 0 || ask.length >= 3) return;
+  ask.push(s);
+}
+// Everyday words closest in sound to this hear, using the עם/אם → ה+מ rewrite too.
+function rankHear(joined, common){
+  const rank = commonRank(common);
+  const alt = leadMemForm(joined);
+  const forms = [joined];
+  if (alt && alt !== joined) forms.push(alt);
+  const rows = [];
+  for (const [key, row] of rank) {
+    if (!key || key.length < 3) continue;
+    let d = 99;
+    for (const form of forms) {
+      if (Math.abs(form.length - key.length) > 3) continue;
+      const cost = soundCost(form, key);
+      if (cost < d) d = cost;
+    }
+    if (d <= 2.5) rows.push({ text: row.text, d, at: row.at });
+  }
+  rows.sort((a, b) => a.d - b.d || a.at - b.at);
+  const out = [];
+  for (const row of rows) {
+    if (!out.some(x => x.text === row.text)) out.push(row);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+// Commit a clear hear. Otherwise offer the התכוונת ל...? choices, everyday word first.
+// A proper name such as אמנון does not win over the everyday word with the same sound, המנון.
+export function hearChoice(raw, words, common){
+  const original = String(raw || '').replace(/[^\u05D0-\u05EA\s]/g, '').replace(/\s+/g, ' ').trim();
+  const tokens = heToks(original);
+  const joined = tokens.map(heFold).join('');
+  const rank = commonRank(common);
+  const res = learnRescore(original, words, { common });
+  const everyday = joined ? rank.get(joined) : null;
+  if (tokens.length === 1 && everyday) return { commit: true, text: everyday.text, ask: [], why: 'exact' };
+  if (tokens.length === 1 && joined && !everyday) {
+    const shown = dictShown(words, joined);
+    if (shown) {
+      let twin = '';
+      for (const [key, row] of rank) {
+        if (onlyWeakDiff(joined, key) && key !== joined) { twin = row.text; break; }
+      }
+      if (twin) {
+        const ask = [];
+        pushChoice(ask, twin);
+        pushChoice(ask, shown);
+        return { commit: false, text: twin, ask, why: 'name' };
+      }
+    }
+  }
+  const ranked = rankHear(joined, common);
+  const best = ranked[0];
+  const second = ranked[1];
+  const gap = best && second ? second.d - best.d : (best ? 9 : 0);
+  const unique = !!(best && best.d <= 1 && gap >= 0.5);
+  const named = res.score === 'place' || res.score === 'trail' || res.score === 'near' || res.score === 'exact' || res.score === 0 || res.score === 'sound';
+  if (res.commit && res.text && named && (res.score !== 'sound' || tokens.length === 1 || unique)) {
+    return { commit: true, text: res.text, ask: [], why: String(res.score) };
+  }
+  const ask = [];
+  ranked.filter(row => row.d <= 2.5).slice(0, 2).forEach(row => pushChoice(ask, row.text));
+  const sk = hebSkeleton(joined);
+  if (sk.length >= 3) {
+    const nearSk = [];
+    for (const [key, row] of rank) {
+      if (!key || key.length < 3 || hebSkeleton(key).length < 3) continue;
+      const sd = skelDist(sk, hebSkeleton(key));
+      if (sd <= 0.35) nearSk.push({ text: row.text, sd, at: row.at });
+    }
+    nearSk.sort((a, b) => a.sd - b.sd || a.at - b.at);
+    nearSk.slice(0, 3).forEach(row => pushChoice(ask, row.text));
+  }
+  if (tokens.length === 1) pushChoice(ask, dictShown(words, joined));
+  if (ask.length >= 2) return { commit: false, text: ask[0], ask, why: tokens.length > 1 ? 'split' : 'close' };
+  if (res.commit && res.text && tokens.length === 1) return { commit: true, text: res.text, ask: [], why: String(res.score) };
+  return { commit: false, text: '', ask, why: 'none' };
+}
 
 async function scoreOnce(audio, tag, texts, earlyScore){
   const current = activePipe();

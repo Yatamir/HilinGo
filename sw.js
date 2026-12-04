@@ -1,7 +1,7 @@
 /* Category lists and a short-lived copy of the page.
    The Whisper weight cache (transformers-cache) is never touched. */
-const CATS = 'hilingo-cats-v41327';
-const SHELL = 'hilingo-shell-v41327';
+const CATS = 'hilingo-cats-v41328';
+const SHELL = 'hilingo-shell-v41328';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

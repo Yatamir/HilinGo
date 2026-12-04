@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.26 — category round, and the sentence strip starts on the right.
+ * HilinGo v4.13.27 — category round, and the sentence strip starts on the right.
  *   node tests_categories.mjs
  */
 import { chromium } from 'playwright-core';

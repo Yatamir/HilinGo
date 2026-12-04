@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.26 — Apple hears the regular iPhone game, Hebrew sound-alike
+ * HilinGo v4.13.27 — Apple hears the regular iPhone game, Hebrew sound-alike
  * rescoring in learning, and a greedy decode that gets its input_features.
  *   node tests_hebrew.mjs
  */
@@ -72,6 +72,25 @@ for (const w of ['א', 'אב', 'מה', 'עד']) {
   const split = learnRescore('מה ארכת', blob, { common });
   if (split.text !== 'מערכת' || !split.commit || /^[והבלמ]/.test(split.text) && split.text !== 'מערכת') bad('מה ארכת -> ' + JSON.stringify(split));
   else ok('מה ארכת becomes מערכת with no extra prefix');
+  const im = learnRescore('עם לאון', blob, { common });
+  if (im.text !== 'המנון' || !im.commit || im.text === 'עםלאון') bad('learn עם לאון -> ' + JSON.stringify(im));
+  else ok('learning hears עם לאון as המנון');
+  const glued = learnRescore('עםלאון', blob, { common });
+  if (glued.text === 'עםלאון' || (glued.commit && glued.text.replace(/\s/g, '') === 'עםלאון')) bad('glued עםלאון committed ' + JSON.stringify(glued));
+  else ok('עםלאון is never committed as a fake word');
+  const hotel = learnRescore('מלון', blob, { common });
+  if (hotel.text !== 'מלון' || !hotel.commit) bad('מלון -> ' + JSON.stringify(hotel));
+  else ok('a clear מלון stays מלון');
+  const scrap = learnRescore('עם לא', blob, { common });
+  if (scrap.text === 'אמלא' || scrap.text === 'אמאל' || scrap.text === 'אימל' || scrap.text === 'עםלא' || scrap.commit) bad('עם לא -> ' + JSON.stringify(scrap));
+  else ok('עם לא is not turned into אמלא');
+  const gameIm = resolveHebrew('עם לאון', '', blob, common);
+  if (gameIm.text !== 'המנון' || !gameIm.candidates.includes('המנון') || !gameIm.candidates.includes('מלון')) bad('game עם לאון -> ' + JSON.stringify({ text: gameIm.text, pool: gameIm.candidates }));
+  else ok('the game hears עם לאון as המנון and still offers מלון');
+  const gameScrap = resolveHebrew('עם לא', '', blob, common);
+  const junk = ['אמלא', 'אמאל', 'אימל'];
+  if (junk.includes(gameScrap.text) || (gameScrap.candidates || []).some(w => junk.includes(w))) bad('game עם לא -> ' + JSON.stringify({ text: gameScrap.text, pool: gameScrap.candidates }));
+  else ok('the game does not offer אמלא for עם לא');
   const gameAnthem = resolveHebrew('אם לא נמנון', '', blob, common);
   if (gameAnthem.text !== 'המנון' || !gameAnthem.candidates.includes('המנון')) bad('game אם לא נמנון -> ' + JSON.stringify({ text: gameAnthem.text, pool: gameAnthem.candidates }));
   else ok('the game hears אם לא נמנון as המנון');

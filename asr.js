@@ -929,17 +929,26 @@ export function resolveHebrew(raw, letter, words, common){
   hits.sort((a, b) => a.dist - b.dist || usual(a.text) - usual(b.text) || a.diff - b.diff || a.text.length - b.text.length);
   const place = hits.find(h => HE_PLACES.includes(h.text) && h.dist === 0 && (!letter || h.first === letter));
   const trail = trailEveryday(raw, common);
-  if (trail) {
-    const at = hits.findIndex(h => h.text === trail);
-    if (at > 0) hits.unshift(hits.splice(at, 1)[0]);
-    else if (at < 0) hits.unshift({ text: trail, diff: 0, dist: 0, first: heFold(trail).replace(/[^\u05D0-\u05EA]/g, '')[0] || '' });
+  const lead = tokens.length > 1 ? leadEveryday(raw, common) : { text: '', alts: [] };
+  if (tokens.length > 1 && rank.size) {
+    const keep = hits.filter(h => HE_PLACES.includes(h.text) || rank.has(heFold(String(h.text).replace(/\s/g, ''))));
+    hits.length = 0;
+    keep.forEach(h => hits.push(h));
   }
-  const candidates = hits.map(h => h.text).slice(0, 8);
-  if (trail && candidates[0] !== trail) {
-    candidates.unshift(trail);
-    if (candidates.length > 8) candidates.length = 8;
+  const front = [];
+  if (lead.text) front.push(lead.text);
+  (lead.alts || []).forEach(w => { if (front.indexOf(w) < 0) front.push(w); });
+  if (trail && front.indexOf(trail) < 0) front.push(trail);
+  for (let i = front.length - 1; i >= 0; i--) {
+    const word = front[i];
+    const at = hits.findIndex(h => h.text === word);
+    if (at >= 0) hits.splice(at, 1);
+    hits.unshift({ text: word, diff: 0, dist: 0, first: heFold(word).replace(/[^\u05D0-\u05EA]/g, '')[0] || '' });
   }
-  return { text: place ? place.text : (trail || ''), candidates, skeleton: sk, tooShort: false, score: !place && trail ? 'trail' : '' };
+  const chosen = place ? place.text : (lead.text || trail || '');
+  const thin = sk.length < 3 && !chosen;
+  const candidates = thin ? [] : hits.map(h => h.text).slice(0, 8);
+  return { text: chosen, candidates, skeleton: sk, tooShort: thin, score: !place && !lead.text && trail ? 'trail' : (lead.text && !place ? 'lead' : '') };
 }
 export function pickHebrew(raw, letter, scores){
   const letters = heFold(String(raw || '')).replace(/[^\u05D0-\u05EA]/g, '');
@@ -1157,12 +1166,14 @@ function commonRank(common){
   return map;
 }
 // How far two folded Hebrew spellings are in sound. Letters that sound the same
-// (ח/כ, כ/ק, ט/ת, ס/ש, ב/ו, and the silent א/ע/ה/י between themselves) cost 0.5.
+// (ח/כ, כ/ק, ט/ת, ס/ש, ב/ו, ל/נ, and the silent א/ע/ה/י between themselves) cost 0.5.
+// ל/נ is a cheap swap, not the same letter, so the skeleton of מלון stays מלון.
 // A silent letter added or dropped inside the word costs 0.5, but at the start or
 // the end it changes the word (ה the, ה/י endings), so it costs 1.5.
 const SOUND_MAX = 1;
 const SOUND_WEAK = { 'א': 1, 'ע': 1, 'ה': 1, 'י': 1 };
-const SOUND_PAIRS = { 'חכ': 0.5, 'כק': 0.5, 'טת': 0.5, 'סש': 0.5, 'בו': 0.5, 'חק': 1.5 };
+// ל/נ are close in this whisper (לאון for נון) but not the same letter, so מלון stays מלון.
+const SOUND_PAIRS = { 'חכ': 0.5, 'כק': 0.5, 'טת': 0.5, 'סש': 0.5, 'בו': 0.5, 'לנ': 0.5, 'חק': 1.5 };
 function subCost(x, y, first){
   if (x === y) return 0;
   // A first letter carries a prefix: ה (the) is heard, and ו (and) is not ב (in).
@@ -1273,6 +1284,38 @@ export function trailEveryday(raw, common){
   }
   return best ? best.text : '';
 }
+// Whisper hears the ה+מ of המנון as עם or אם ("עם לאון"). Rewrite that opening
+// and keep the everyday word whose sound is within 1. מלון stays a rival for the
+// audio score; a clear "מלון" never reaches here because it is already a word.
+function leadMemForm(joined){
+  if (joined.startsWith('עמ') || joined.startsWith('אמ')) return 'המ' + joined.slice(2);
+  return '';
+}
+export function leadEveryday(raw, common){
+  const tokens = heToks(raw).map(heFold);
+  const joined = tokens.join('');
+  const alt = leadMemForm(joined);
+  const rank = commonRank(common);
+  if (!alt || alt.length < 4 || !rank.size || rank.has(joined)) return { text: '', alts: [] };
+  let best = null;
+  for (const [key, row] of rank) {
+    if (!key || key.length < 3 || Math.abs(key.length - alt.length) > 2) continue;
+    const d = soundCost(alt, key);
+    if (d > SOUND_MAX) continue;
+    if (!best || d < best.d || (d === best.d && row.at < best.at)) best = { text: row.text, d, at: row.at };
+  }
+  const alts = [];
+  const sk = hebSkeleton(joined);
+  if (best && sk.length >= 3) {
+    for (const [key, row] of rank) {
+      if (!key || key.length < 3 || row.text === best.text) continue;
+      if (hebSkeleton(key) !== sk) continue;
+      if (alts.indexOf(row.text) < 0) alts.push(row.text);
+      if (alts.length >= 4) break;
+    }
+  }
+  return { text: best ? best.text : '', alts };
+}
 // An everyday word one letter away beats a rare dictionary form.
 // מפחן and מבחון are מבחן; a word that is already spelled right is handled earlier.
 export function everydayNear(raw, common){
@@ -1310,8 +1353,11 @@ export function learnRescore(raw, words, opts){
   if (trailed) return { text: trailed, best: trailed, score: 'trail', candidates: 1, commit: true, ask: [] };
   const exact = dictSurface(words, joined, joinedRaw);
   if (exact && heFold(exact.replace(/\s/g, '')) === joined) return { text: exact, best: exact, score: 0, candidates: 1, commit: true, ask: [] };
-  const near = everydayNear(joined, common);
+  // A two-consonant scrap such as "עם לא" is not enough to invent a word.
+  const near = skJoined.length >= 3 ? everydayNear(joined, common) : '';
   if (near) return { text: near, best: near, score: 'near', candidates: 1, commit: true, ask: [] };
+  const led = leadEveryday(original, common);
+  if (led.text) return { text: led.text, best: led.text, score: 'sound', candidates: 1 + led.alts.length, commit: true, ask: [], alts: led.alts };
   const skHit = resolveHebrew(joined, joined[0], words);
   if (!skHit.tooShort && skHit.text && skHit.candidates.length === 1 && hebSkeleton(skHit.text) === hebSkeleton(joined)) {
     return { text: skHit.text, best: skHit.text, score: 0, candidates: 1, commit: true, ask: [] };
@@ -1353,14 +1399,15 @@ export function learnRescore(raw, words, opts){
       if (ask.length < 3 && norm <= 0.25 && diff === 0 && ask.indexOf(shown) < 0) ask.push(shown);
     }
   }
-  if (bestShown) {
+  if (bestShown && skJoined.length >= 3) {
     const norm = bestD / Math.max(joined.length, best.length);
     const ratio = Math.max(best.length, joined.length) / Math.min(best.length, joined.length);
     if (norm <= 0.25 && ratio <= 1.25 && !(joined.length >= 5 && best.length <= 3)) {
       return { text: bestShown, best: bestShown, score: Math.round(-norm * 1000) / 1000, candidates: seen, commit: true, ask: [] };
     }
   }
-  return { text: joinedRaw || original, best: bestShown || joinedRaw || original, score: 'raw', candidates: seen, commit: false, ask: ask.filter(w => w !== bestShown) };
+  // Never glue "עם לאון" into the fake word עםלאון. Keep the spaced hear and do not commit it.
+  return { text: tokens.length > 1 ? original : (joinedRaw || original), best: bestShown || '', score: 'raw', candidates: seen, commit: false, ask: ask.filter(w => w !== bestShown) };
 }
 
 async function scoreOnce(audio, tag, texts, earlyScore){

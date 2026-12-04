@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.29 — Apple hears the regular iPhone game, Hebrew sound-alike
+ * HilinGo v4.13.30 — Apple hears the regular iPhone game, Hebrew sound-alike
  * rescoring in learning, and a greedy decode that gets its input_features.
  *   node tests_hebrew.mjs
  */
@@ -93,6 +93,17 @@ for (const w of ['א', 'אב', 'מה', 'עד']) {
   const short = hearChoice('עם לא נ', blob, common);
   if (short.commit || !short.ask.includes('המנון') || !short.ask.includes('מלון')) bad('עם לא נ -> ' + JSON.stringify(short));
   else ok('עם לא נ asks המנון and מלון');
+  for (const raw of ['אם נון', 'אמדון', 'אמנון', 'עם לאון', 'בנון', 'המנגנון']) {
+    const got = hearChoice(raw, blob, common);
+    const at = (got.ask || []).indexOf('המנון');
+    if (got.commit || at < 0 || at > 2) bad(raw + ' chips ' + JSON.stringify(got));
+    else ok(raw + ' offers המנון in the picker (' + got.ask.join('|') + ')');
+  }
+  for (const raw of ['מבחן', 'שמלה']) {
+    const got = hearChoice(raw, blob, common);
+    if (!got.commit || got.text !== raw || (got.ask && got.ask.length)) bad('direct ' + raw + ' -> ' + JSON.stringify(got));
+    else ok(raw + ' is committed with no picker');
+  }
   for (const raw of ['מלון', 'מבחן', 'מערכת', 'אחד', 'איך']) {
     const got = hearChoice(raw, blob, common);
     if (!got.commit || got.text !== raw || (got.ask && got.ask.length)) bad('auto ' + raw + ' -> ' + JSON.stringify(got));

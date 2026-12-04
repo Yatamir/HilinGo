@@ -1430,22 +1430,68 @@ function pushChoice(ask, word){
   if (!s || ask.indexOf(s) >= 0 || ask.length >= 3) return;
   ask.push(s);
 }
-// Everyday words closest in sound to this hear, using the עם/אם → ה+מ rewrite too.
-function rankHear(joined, common){
+// One-step neighbours: silent א/ה/ע, ל/נ, ד/נ, מ/נ, and the labial ב/מ.
+const NEAR_LETTER = { 'ד': ['נ'], 'נ': ['ד', 'ל', 'מ'], 'ל': ['נ'], 'מ': ['נ', 'ב'], 'ב': ['מ'] };
+function addForm(forms, s){
+  const t = String(s || '');
+  if (t.length >= 3 && t.length <= 12) forms.add(t);
+}
+function phoneticForms(joined){
+  const forms = new Set();
+  const seed = [joined];
+  const lead = leadMemForm(joined);
+  if (lead && lead !== joined) seed.push(lead);
+  for (const base of seed) {
+    addForm(forms, base);
+    const heads = /^[אהע]/.test(base) ? ['א', 'ה', 'ע'] : ['', 'א', 'ה', 'ע'];
+    const rest = /^[אהע]/.test(base) ? base.slice(1) : base;
+    for (const h of heads) addForm(forms, h + rest);
+    for (let i = 0; i < base.length; i++) {
+      const alts = NEAR_LETTER[base[i]];
+      if (!alts) continue;
+      for (const ch of alts) {
+        const swapped = base.slice(0, i) + ch + base.slice(i + 1);
+        addForm(forms, swapped);
+        const sHeads = /^[אהע]/.test(swapped) ? ['א', 'ה', 'ע'] : ['', 'א', 'ה', 'ע'];
+        const sRest = /^[אהע]/.test(swapped) ? swapped.slice(1) : swapped;
+        for (const h of sHeads) addForm(forms, h + sRest);
+      }
+    }
+    for (let i = 0; i < base.length; i++) {
+      if (base[i] !== 'ה') continue;
+      addForm(forms, base.slice(0, i) + base.slice(i + 1));
+    }
+  }
+  return forms;
+}
+// How many extra consonants separate two cores, when one sits inside the other.
+function subseqCost(form, key){
+  const A = consonantCore(form), B = consonantCore(key);
+  if (A.length < 3 || B.length < 3 || Math.abs(A.length - B.length) > 2) return 99;
+  const longer = A.length >= B.length ? A : B;
+  const shorter = A.length >= B.length ? B : A;
+  let i = 0;
+  for (const ch of longer) {
+    if (i < shorter.length && ch === shorter[i]) i++;
+  }
+  if (i < shorter.length) return 99;
+  const extras = longer.length - shorter.length;
+  return extras === 0 ? 0.3 : 0.6 + extras;
+}
+function phoneticRank(joined, common){
   const rank = commonRank(common);
-  const alt = leadMemForm(joined);
-  const forms = [joined];
-  if (alt && alt !== joined) forms.push(alt);
+  const forms = phoneticForms(joined);
   const rows = [];
   for (const [key, row] of rank) {
     if (!key || key.length < 3) continue;
     let d = 99;
+    const lead = leadMemForm(joined);
     for (const form of forms) {
-      if (Math.abs(form.length - key.length) > 3) continue;
-      const cost = soundCost(form, key);
-      if (cost < d) d = cost;
+      const steps = form === joined ? 0 : (lead && form === lead ? 0.2 : Math.min(3, edits(joined, form, 6) * 0.35));
+      const heard = Math.abs(form.length - key.length) > 4 ? 99 : soundCost(form, key);
+      d = Math.min(d, heard + steps, subseqCost(form, key) + steps);
     }
-    if (d <= 2.5) rows.push({ text: row.text, d, at: row.at });
+    if (d <= 3) rows.push({ text: row.text, d, at: row.at });
   }
   rows.sort((a, b) => a.d - b.d || a.at - b.at);
   const out = [];
@@ -1455,8 +1501,22 @@ function rankHear(joined, common){
   }
   return out;
 }
-// Commit a clear hear. Otherwise offer the התכוונת ל...? choices, everyday word first.
-// A proper name such as אמנון does not win over the everyday word with the same sound, המנון.
+// Closest everyday word to the hear itself, or to עם/אם rewritten as ה+מ.
+function directEveryday(joined, rank){
+  const forms = [joined];
+  const lead = leadMemForm(joined);
+  if (lead && lead !== joined) forms.push(lead);
+  let best = null;
+  for (const [key, row] of rank) {
+    if (!key || key.length < 3) continue;
+    let d = 99;
+    for (const form of forms) d = Math.min(d, soundCost(form, key));
+    if (d <= 2.5 && (!best || d < best.d || (d === best.d && row.at < best.at))) best = { text: row.text, d, at: row.at };
+  }
+  return best;
+}
+// A clear everyday word is committed. Anything rescore rewrote, a near/dictionary
+// guess, or a split hear is offered in התכוונת ל...?, everyday words before names.
 export function hearChoice(raw, words, common){
   const original = String(raw || '').replace(/[^\u05D0-\u05EA\s]/g, '').replace(/\s+/g, ' ').trim();
   const tokens = heToks(original);
@@ -1465,46 +1525,24 @@ export function hearChoice(raw, words, common){
   const res = learnRescore(original, words, { common });
   const everyday = joined ? rank.get(joined) : null;
   if (tokens.length === 1 && everyday) return { commit: true, text: everyday.text, ask: [], why: 'exact' };
-  if (tokens.length === 1 && joined && !everyday) {
-    const shown = dictShown(words, joined);
-    if (shown) {
-      let twin = '';
-      for (const [key, row] of rank) {
-        if (onlyWeakDiff(joined, key) && key !== joined) { twin = row.text; break; }
-      }
-      if (twin) {
-        const ask = [];
-        pushChoice(ask, twin);
-        pushChoice(ask, shown);
-        return { commit: false, text: twin, ask, why: 'name' };
-      }
-    }
-  }
-  const ranked = rankHear(joined, common);
-  const best = ranked[0];
-  const second = ranked[1];
-  const gap = best && second ? second.d - best.d : (best ? 9 : 0);
-  const unique = !!(best && best.d <= 1 && gap >= 0.5);
-  const named = res.score === 'place' || res.score === 'trail' || res.score === 'near' || res.score === 'exact' || res.score === 0 || res.score === 'sound';
-  if (res.commit && res.text && named && (res.score !== 'sound' || tokens.length === 1 || unique)) {
-    return { commit: true, text: res.text, ask: [], why: String(res.score) };
-  }
+  const ranked = phoneticRank(joined, common);
   const ask = [];
-  ranked.filter(row => row.d <= 2.5).slice(0, 2).forEach(row => pushChoice(ask, row.text));
-  const sk = hebSkeleton(joined);
-  if (sk.length >= 3) {
-    const nearSk = [];
-    for (const [key, row] of rank) {
-      if (!key || key.length < 3 || hebSkeleton(key).length < 3) continue;
-      const sd = skelDist(sk, hebSkeleton(key));
-      if (sd <= 0.35) nearSk.push({ text: row.text, sd, at: row.at });
-    }
-    nearSk.sort((a, b) => a.sd - b.sd || a.at - b.at);
-    nearSk.slice(0, 3).forEach(row => pushChoice(ask, row.text));
+  const direct = directEveryday(joined, rank);
+  if (direct) pushChoice(ask, direct.text);
+  ranked.slice(0, 3).forEach(row => pushChoice(ask, row.text));
+  const shown = tokens.length === 1 ? dictShown(words, joined) : '';
+  if (shown && !rank.has(joined)) pushChoice(ask, shown);
+  const foldedBest = res.text ? heFold(String(res.text).replace(/\s/g, '')) : '';
+  const changed = !!(res.commit && foldedBest && foldedBest !== joined);
+  const guessed = res.score === 'near' || res.score === 0 || res.score === 'sound' || res.score === 'trail';
+  const suppress = changed || guessed || tokens.length > 1 || (!everyday && ask.some(w => heFold(w.replace(/\s/g, '')) !== joined));
+  if (suppress && ask.length) {
+    const why = tokens.length > 1 ? 'split' : (res.score === 'near' ? 'near' : (res.score === 0 ? 'dict' : 'changed'));
+    return { commit: false, text: ask[0], ask, why };
   }
-  if (tokens.length === 1) pushChoice(ask, dictShown(words, joined));
-  if (ask.length >= 2) return { commit: false, text: ask[0], ask, why: tokens.length > 1 ? 'split' : 'close' };
-  if (res.commit && res.text && tokens.length === 1) return { commit: true, text: res.text, ask: [], why: String(res.score) };
+  if (tokens.length === 1 && shown && !suppress) return { commit: true, text: shown, ask: [], why: 'exact' };
+  if (res.commit && res.text && res.score === 'place') return { commit: true, text: res.text, ask: [], why: 'place' };
+  if (ask.length) return { commit: false, text: ask[0], ask, why: 'close' };
   return { commit: false, text: '', ask, why: 'none' };
 }
 

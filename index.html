@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.24" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.25" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -114,7 +114,8 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 #trCard,#bankbox{position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;background:#fff;border-radius:28px;padding:28px 22px;width:min(92vw,440px);max-height:min(86vh,640px);text-align:center;box-shadow:0 24px 60px rgba(42,33,82,.25);display:flex;flex-direction:column;gap:8px}
 #trOv.bad #trCard{background:#FF5B6E;box-shadow:none}
 #trOv.good #trCard{background:linear-gradient(180deg,#6B2CFF,#1E88FF);box-shadow:none}
-#trFrom,#trAsk{margin:0;font-size:18px;font-weight:700;color:var(--muted)}
+#trFrom{margin:0;font-size:clamp(32px,8vw,52px);font-weight:800;color:var(--txt);line-height:1.2}
+#trAsk{margin:0;font-size:18px;font-weight:700;color:var(--muted)}
 #trWord{margin:0;font-size:clamp(40px,12vw,68px);font-weight:800;line-height:1.15;color:var(--p1);white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
 #trWord.sentence{font-size:clamp(20px,5.5vw,40px);line-height:1.3}
 #trMark{margin:0;font-size:150px;font-weight:800;line-height:.9}
@@ -840,11 +841,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.24"></script>
-<script src="words.js?v=4.13.24" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.24"></script>
-<script src="cat_hints.js?v=4.13.24"></script>
-<script src="learn_dict.js?v=4.13.24"></script>
+<script src="config.js?v=4.13.25"></script>
+<script src="words.js?v=4.13.25" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.25"></script>
+<script src="cat_hints.js?v=4.13.25"></script>
+<script src="learn_dict.js?v=4.13.25"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1208,7 +1209,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.24';
+const HILINGO_VERSION='4.13.25';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -1951,9 +1952,9 @@ function buildHalves(){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function render(){
-  const nP=G.boards.length, nextOf=(G.turn+1)%nP;
+  const nP=G.boards.length, focus=shownPlayer(), nextOf=(G.turn+1)%nP;
   range(nP).forEach(p=>{
-    const hf=$('#half'+p); hf.classList.toggle('active', !G.over && G.turn===p); hf.classList.toggle('next', !G.over && p===nextOf);
+    const hf=$('#half'+p); hf.classList.toggle('active', !G.over && focus===p); hf.classList.toggle('next', !G.over && p===nextOf && focus===G.turn);
     // phone layout only (CSS uses --ord inside the phone media query): 3–4 players → active first, next player right after it
     $('#cnt'+p).textContent = S.left(G.boards[p].size);
     document.querySelectorAll(`#t${p} .tile`).forEach(t=>{
@@ -1978,13 +1979,21 @@ function render(){
   paintSentence();
   paintVeil();
   // phone: keep the active AND the next player's panels on screen when the turn passes (layout only)
-  if(!G.over && G.turn!==lastActiveP){ lastActiveP=G.turn; pinBoards(); }
+  if(!G.over && focus!==lastActiveP){ lastActiveP=focus; pinBoards(); }
+}
+// Phone layout hides the word row of whoever is not the active player. play() has
+// already passed the turn, so during translation the Hebrew word would vanish
+// before the card opens. Keep the speaker on screen until translation ends.
+function shownPlayer(){
+  if(trLock && trSpeaker>=0 && G && trSpeaker<G.boards.length) return trSpeaker;
+  return G ? G.turn : 0;
 }
 function pinBoards(){
   // Stacked layout: the large active card stays the first box, compact cards stay below in player order.
   if(!G || !(phoneMQ && phoneMQ.matches)) return;
   const h=$('#halves'); if(!h) return;
-  const order=[G.turn, ...range(G.boards.length).filter(p=>p!==G.turn)];
+  const focus=shownPlayer();
+  const order=[focus, ...range(G.boards.length).filter(p=>p!==focus)];
   order.forEach(p=>{ const el=$('#half'+p); if(el) h.appendChild(el); });
 }
 function keepPairInView(){
@@ -2624,7 +2633,8 @@ function submit(p,raw,force=false,src='typed'){
   if(force && src!=='catyes'){ WG.addCustomWord(r.word); savedHere=savedOnDevice(r.word); }
   if(cat) { cat=null; catJudge=null; }
   const doTr=MODE!=='learn' && TR && TR!==LANG && !G.over;
-  if(doTr){ trSpeaker=p; stopRec(true); }
+  // Lock before render so the speaker stays the visible player and the word row is not hidden.
+  if(doTr){ trSpeaker=p; trLock=true; if(src==='voice') trPhase='hold'; else trPhase='tts'; stopRec(true); }
   else stopRec();
   showWord(p, r.word, 'ok', r.link); sndOk();
   if(src==='voice'){
@@ -2644,11 +2654,8 @@ function submit(p,raw,force=false,src='typed'){
   if(doTr){
     if(src==='voice'){
       const shown=r.word;
-      const inp=$('#in'+p);
-      trLock=true; trPhase='hold';
       setTimeout(()=>{
         if(!trLock || trPhase!=='hold') return;
-        if(inp && inp.value===shown) inp.value='';
         void runTranslation(p, shown);
       }, 1200);
       return true;
@@ -4427,34 +4434,42 @@ async function whisperListen(r){
     const cleaned=String(text).replace(/[^\u05D0-\u05EA\s]/g,'').replace(/\s+/g,' ').trim();
     const tokens=cleaned.match(/[\u05D0-\u05EA]+/g)||[];
     const one=tokens.length===1?tokens[0]:'';
-    const known=!!(one && WG.isWord(one) && (!G.required || WG.firstLetter(one)===G.required));
-    if(known){ diag('game rescore raw="'+one+'" best="'+one+'" score=exact candidates=0'); text=one; }
+    // A hear that is already a real word stays that word. Do not swap it for a sound-alike.
+    const everyday=one && asrMod.everydaySurface ? (asrMod.everydaySurface(one, commonHeWords())||'') : '';
+    const known=!!(one && (everyday || WG.isWord(one)));
+    if(known){ text=everyday||one; diag('game rescore raw="'+one+'" best="'+text+'" score=exact candidates=0'); }
     else {
       let found={ text:'', candidates:[], tooShort:true };
       try{ found=asrMod.resolveHebrew(cleaned, '', WG.heWords?WG.heWords():[], commonHeWords())||found; }catch(_){}
       const pool=(found.candidates||[]).slice(0, 8);
       diag('game rescore raw="'+cleaned+'" skeleton="'+(found.skeleton||'')+'" candidates='+pool.join('|'));
       let choice=null;
-      if(found.tooShort || !pool.length){
+      if(found.score==='trail' && found.text && WG.isWord(found.text)){
+        diag('game rescore raw="'+cleaned+'" best="'+found.text+'" score=trail candidates='+pool.length);
+        audio=null;
+        text=found.text;
+        gameRescored=true;
+      } else if(found.tooShort || !pool.length){
         audio=null;
         showHeardInBar(cleaned);
         whisperNotUnderstood(cleaned);
         return;
+      } else {
+        let scores=[];
+        if(audio.length){
+          try{
+            scores=await asrMod.scoreTexts(audio, tag, pool, { limit:8 })||[];
+            scores.forEach(s=>diag('whisper score "'+s.text+'" '+s.score));
+          }catch(e){ diag('whisper score fail '+(e&&e.message||e)); }
+        }
+        choice=asrMod.pickHebrew?asrMod.pickHebrew(cleaned, G.required||'', scores):null;
+        if((!choice || !choice.text) && found.text) choice={ text:found.text, why:'ok' };
+        diag('game rescore raw="'+cleaned+'" best="'+(choice&&choice.text||'')+'" score='+(choice&&choice.why||'none')+' candidates='+pool.length);
+        audio=null;
+        if(!choice || !choice.text){ showHeardInBar(cleaned); whisperNotUnderstood(cleaned); return; }
+        text=choice.text;
+        gameRescored=true;
       }
-      let scores=[];
-      if(audio.length){
-        try{
-          scores=await asrMod.scoreTexts(audio, tag, pool, { limit:8 })||[];
-          scores.forEach(s=>diag('whisper score "'+s.text+'" '+s.score));
-        }catch(e){ diag('whisper score fail '+(e&&e.message||e)); }
-      }
-      choice=asrMod.pickHebrew?asrMod.pickHebrew(cleaned, G.required||'', scores):null;
-      if((!choice || !choice.text) && found.text) choice={ text:found.text, why:'ok' };
-      diag('game rescore raw="'+cleaned+'" best="'+(choice&&choice.text||'')+'" score='+(choice&&choice.why||'none')+' candidates='+pool.length);
-      audio=null;
-      if(!choice || !choice.text){ showHeardInBar(cleaned); whisperNotUnderstood(cleaned); return; }
-      text=choice.text;
-      gameRescored=true;
     }
   }
   audio=null;

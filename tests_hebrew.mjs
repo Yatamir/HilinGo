@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.24 — Apple hears the regular iPhone game, Hebrew sound-alike
+ * HilinGo v4.13.25 — Apple hears the regular iPhone game, Hebrew sound-alike
  * rescoring in learning, and a greedy decode that gets its input_features.
  *   node tests_hebrew.mjs
  */
@@ -54,6 +54,19 @@ for (const w of ['א', 'אב', 'מה', 'עד']) {
   const place = learnRescore('ברשב', blob, { common });
   if (place.text !== 'באר שבע') bad('learn ברשב -> ' + place.text);
   else ok('learning hears ברשב as באר שבע');
+}
+{
+  if (!common.includes('מבחן') || !common.includes('המנון')) bad('everyday list missing מבחן or המנון');
+  else ok('מבחן and המנון are everyday words');
+  const kept = learnRescore('מבחן', blob, { common });
+  if (kept.text !== 'מבחן' || !kept.commit || kept.score === 'sound') bad('מבחן -> ' + JSON.stringify(kept));
+  else ok('מבחן stays מבחן');
+  const anthem = learnRescore('אם לא נמנון', blob, { common });
+  if (anthem.text !== 'המנון' || !anthem.commit) bad('אם לא נמנון -> ' + JSON.stringify(anthem));
+  else ok('אם לא נמנון becomes המנון (' + anthem.score + ')');
+  const gameAnthem = resolveHebrew('אם לא נמנון', '', blob, common);
+  if (gameAnthem.text !== 'המנון' || !gameAnthem.candidates.includes('המנון')) bad('game אם לא נמנון -> ' + JSON.stringify({ text: gameAnthem.text, pool: gameAnthem.candidates }));
+  else ok('the game hears אם לא נמנון as המנון');
 }
 {
   const found = resolveHebrew('מהרקת', '', blob, common);
@@ -228,6 +241,28 @@ try {
   const errLog = await logText();
   if (!errLog.includes('asr native fallback audio-capture')) bad('error fallback ' + errLog.slice(-400));
   else ok('an Apple audio-capture error hands the turn to Whisper');
+
+  // 9. translation keeps the Hebrew word typed in the word row before the card.
+  await startGame('');
+  const typed = await page.evaluate(() => {
+    TR = 'es';
+    const p = G.turn;
+    const ok = submit(p, 'המנון', false, 'voice');
+    const word = document.getElementById('w' + p);
+    const inp = document.getElementById('in' + p);
+    const half = document.getElementById('half' + p);
+    return {
+      ok,
+      text: word ? word.textContent : '',
+      typed: inp ? inp.value : '',
+      display: word ? getComputedStyle(word).display : '',
+      active: !!(half && half.classList.contains('active')),
+      hold: trPhase,
+      hist: (document.getElementById('history').textContent || '')
+    };
+  });
+  if (!typed.ok || typed.text !== 'המנון' || typed.typed !== 'המנון' || typed.display === 'none' || !typed.active || !typed.hist.includes('המנון')) bad('hebrew hidden before translation ' + JSON.stringify(typed));
+  else ok('translation keeps המנון typed in the word row');
 } catch (err) {
   bad('run ' + (err && err.message || err));
 } finally {

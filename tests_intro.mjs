@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.28 — Hili's intro plays once when a game starts, and the mic waits.
+ * HilinGo v4.13.29 — Hili's intro plays once when a game starts, and the mic waits.
  *   npm install playwright-core
  *   node tests_intro.mjs
  * Audio and speech recognition are mocked. The real clip is not decoded.
@@ -132,8 +132,8 @@ try {
     let s = await snap(page);
     if (s.loads < 1 || s.preload !== 'auto' || !/hilingo\.mp3(\?v=[\d.]+)?$/.test(s.src)) bad('preload ' + JSON.stringify(s));
     else ok('preloaded audio/hilingo.mp3');
-    if (s.ver !== '4.13.28' || s.version !== '4.13.28') bad('version ' + s.ver + ' / ' + s.version);
-    else ok('version 4.13.28');
+    if (s.ver !== '4.13.29' || s.version !== '4.13.29') bad('version ' + s.ver + ' / ' + s.version);
+    else ok('version 4.13.29');
 
     await page.click('#go');
     s = await snap(page);
@@ -257,6 +257,84 @@ try {
     if (s.active !== 1 || s.history !== word || s.err || errors.length) bad(lang + ' first turn ' + JSON.stringify(s) + ' ' + errors.join(';'));
     else ok(lang + ' first turn ran (' + word + ')');
     await page.close();
+  }
+
+  // After a real intro, the first listen must use the post-TTS capture prepare.
+  {
+    const ios = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await ios.addInitScript(() => {
+      window.__gums = 0;
+      class FakeAudio {
+        constructor(src){
+          this._src = String(src || '');
+          this.paused = true;
+          this.currentTime = 0;
+          this.duration = 2.2;
+          this.volume = 1;
+          this.muted = false;
+          this.ended = false;
+          this._ls = {};
+          if (/hilingo/.test(this._src)) window.__introEl = this;
+        }
+        set src(v){ this._src = String(v || ''); }
+        get src(){ return this._src; }
+        load(){}
+        play(){ this.paused = false; this.currentTime = 1; window.__introEl = this; return Promise.resolve(); }
+        pause(){ this.paused = true; }
+        addEventListener(type, fn){ (this._ls[type] ||= []).push(fn); }
+        removeEventListener(){}
+      }
+      window.Audio = FakeAudio;
+      window.__fireIntro = (type) => {
+        const el = window.__introEl;
+        if (el) el.ended = true;
+        ((el && el._ls && el._ls[type]) || []).slice().forEach(fn => fn());
+      };
+      class FakeSR {
+        start(){ if (this.onstart) this.onstart(); if (this.onaudiostart) this.onaudiostart(); }
+        stop(){ if (this.onend) this.onend(); }
+        abort(){ if (this.onend) this.onend(); }
+      }
+      const toStr = Function.prototype.toString;
+      Function.prototype.toString = function(){ return this === FakeSR ? 'function webkitSpeechRecognition() { [native code] }' : toStr.call(this); };
+      window.SpeechRecognition = FakeSR;
+      window.webkitSpeechRecognition = FakeSR;
+      const track = () => ({ muted:false, readyState:'live', kind:'audio', stop(){ this.readyState = 'ended'; }, addEventListener(){} });
+      const md = navigator.mediaDevices || {};
+      try {
+        Object.defineProperty(md, 'getUserMedia', { configurable: true, value: () => {
+          window.__gums++;
+          const t = track();
+          return Promise.resolve({ getAudioTracks: () => [t], getTracks: () => [t] });
+        } });
+      } catch (_) {}
+    });
+    const page = await ios.newPage();
+    page.on('pageerror', e => bad('intro mic ' + e.message));
+    await page.goto(`http://127.0.0.1:${port}/index.html?ios=1&ptt=1&asr=whisper`, { waitUntil: 'domcontentloaded' });
+    if (await page.locator('#silentOk').isVisible()) await page.click('#silentOk');
+    await page.evaluate(() => { document.getElementById('sound').checked = false; });
+    await page.click('#go');
+    await page.evaluate(() => window.__fireIntro('ended'));
+    await page.click('#mic0');
+    await page.waitForFunction(() => {
+      const log = document.getElementById('diagText').textContent || '';
+      return log.includes('intro cleanup') && log.includes('cap fresh after tts');
+    }, null, { timeout: 8000 });
+    const order = await page.evaluate(() => {
+      const log = document.getElementById('diagText').textContent || '';
+      return {
+        cleanup: log.indexOf('intro cleanup'),
+        ready: log.indexOf('intro capture ready session='),
+        fresh: log.indexOf('cap fresh after tts'),
+        cap: log.lastIndexOf('cap session '),
+      };
+    });
+    if (!(order.cleanup >= 0 && order.ready > order.cleanup && order.fresh > order.ready)) bad('intro before capture ' + JSON.stringify(order));
+    else ok('intro cleanup runs before the first capture uses the post-tts prepare');
+    if (order.cap < order.fresh) bad('session log ' + JSON.stringify(order));
+    else ok('the first capture logs its audio session');
+    await ios.close();
   }
 } finally {
   await browser.close();

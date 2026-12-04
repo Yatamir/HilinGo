@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.28" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.29" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -847,11 +847,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.28"></script>
-<script src="words.js?v=4.13.28" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.28"></script>
-<script src="cat_hints.js?v=4.13.28"></script>
-<script src="learn_dict.js?v=4.13.28"></script>
+<script src="config.js?v=4.13.29"></script>
+<script src="words.js?v=4.13.29" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.29"></script>
+<script src="cat_hints.js?v=4.13.29"></script>
+<script src="learn_dict.js?v=4.13.29"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1215,7 +1215,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.28';
+const HILINGO_VERSION='4.13.29';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -3309,16 +3309,36 @@ function releaseIntro(why){
   const finished=why==='ended' || introFinished();
   try{ diag(finished ? 'intro clip ended' : 'intro clip interrupted by '+why); }catch(_){}
   try{ learnLog(finished ? 'intro clip ended' : 'intro clip interrupted by '+why); }catch(_){}
+  let played=false;
   if(introAudio){
+    try{ played=!!(introAudio.ended || introAudio.currentTime>0.05); }catch(_){}
     try{ introAudio.removeEventListener('ended', hold.onEnded); }catch(_){}
     try{ introAudio.removeEventListener('error', hold.onError); }catch(_){}
     hold.stopping=true;
     try{ introAudio.pause(); }catch(_){}
   }
+  if(played) settleIntroAudio();
   const fn=hold.pending; hold.pending=null;
   if(introHold===hold) introHold=null;
   try{ diag('intro '+why); }catch(_){}
   if(fn){ try{ fn(); }catch(_){} }
+}
+// The intro holds the playback route. Drop the element and hand the next listen
+// the same fresh capture the post-TTS path uses. Do not edit that path; call it.
+function settleIntroAudio(){
+  const a=introAudio;
+  if(a){
+    try{ a.pause(); }catch(_){}
+    try{ a.currentTime=0; }catch(_){}
+    try{ a.removeAttribute('src'); a.src=''; a.load(); }catch(_){}
+  }
+  try{ releaseCapture('intro'); }catch(_){}
+  let session='none';
+  try{ session=sessionTypeNow(); }catch(_){}
+  diag('intro cleanup session='+session);
+  try{ postTtsRoute(); }catch(_){}
+  try{ session=sessionTypeNow(); }catch(_){}
+  diag('intro capture ready session='+session);
 }
 function playIntro(){
   // Never throw: a broken audio element must not stop the click from starting the game.
@@ -4084,6 +4104,11 @@ function primeCapture(){
   else if(live) return;
   if(primedCapture && primedCapture.stream && typeof primedCapture.stream.then==='function') return;
   setAudioSession('play-and-record', 'capture');
+  if(postTtsReadyAt){
+    let session='none';
+    try{ session=sessionTypeNow(); }catch(_){}
+    diag('cap session '+session);
+  }
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!capCtx || capCtx.state==='closed') capCtx=new AC();

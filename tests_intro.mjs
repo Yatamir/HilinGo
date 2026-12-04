@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.25 — Hili's intro plays once when a game starts, and the mic waits.
+ * HilinGo v4.13.26 — Hili's intro plays once when a game starts, and the mic waits.
  *   npm install playwright-core
  *   node tests_intro.mjs
  * Audio and speech recognition are mocked. The real clip is not decoded.
@@ -67,6 +67,8 @@ await context.addInitScript(() => {
     get preload() { return this._preload; }
     play() {
       window.__intro.plays++;
+      window.__intro.muted = this.muted;
+      window.__intro.volume = this.volume;
       const game = document.getElementById('game');
       window.__intro.gameHiddenAtPlay = !!(game && game.classList.contains('hidden'));
       window.__intro.src = String(this.src);
@@ -130,13 +132,25 @@ try {
     let s = await snap(page);
     if (s.loads < 1 || s.preload !== 'auto' || !/hilingo\.mp3(\?v=[\d.]+)?$/.test(s.src)) bad('preload ' + JSON.stringify(s));
     else ok('preloaded audio/hilingo.mp3');
-    if (s.ver !== '4.13.25' || s.version !== '4.13.25') bad('version ' + s.ver + ' / ' + s.version);
-    else ok('version 4.13.25');
+    if (s.ver !== '4.13.26' || s.version !== '4.13.26') bad('version ' + s.ver + ' / ' + s.version);
+    else ok('version 4.13.26');
 
     await page.click('#go');
     s = await snap(page);
     if (s.plays !== 1 || s.hiddenAtPlay !== true || s.gameHidden || s.active !== 0) bad('start tap ' + JSON.stringify(s));
     else ok('start tap plays the intro before the board is shown');
+    const heard = await page.evaluate(() => {
+      const log = document.getElementById('diagText').textContent || '';
+      const src = document.documentElement.innerHTML;
+      return {
+        log: (log.match(/intro play muted=\S+ volume=\S+ session=\S+/) || [])[0] || '',
+        muted: window.__intro.muted,
+        volume: window.__intro.volume,
+        kept: String(releaseIntro).includes('hold.extends') && String(releaseIntro).includes('intro clip interrupted by timeout'),
+      };
+    });
+    if (heard.muted !== false || heard.volume !== 1 || !/intro play muted=0 volume=1 session=/.test(heard.log) || !heard.kept) bad('intro audible ' + JSON.stringify(heard));
+    else ok('intro starts unmuted at full volume and is not cut off early');
     await page.waitForTimeout(500);
     s = await snap(page);
     if (s.sr !== 0) bad('mic started during the intro ' + s.sr);

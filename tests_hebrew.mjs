@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.25 — Apple hears the regular iPhone game, Hebrew sound-alike
+ * HilinGo v4.13.26 — Apple hears the regular iPhone game, Hebrew sound-alike
  * rescoring in learning, and a greedy decode that gets its input_features.
  *   node tests_hebrew.mjs
  */
@@ -64,6 +64,14 @@ for (const w of ['א', 'אב', 'מה', 'עד']) {
   const anthem = learnRescore('אם לא נמנון', blob, { common });
   if (anthem.text !== 'המנון' || !anthem.commit) bad('אם לא נמנון -> ' + JSON.stringify(anthem));
   else ok('אם לא נמנון becomes המנון (' + anthem.score + ')');
+  for (const raw of ['מפחן', 'מבחון']) {
+    const got = learnRescore(raw, blob, { common });
+    if (got.text !== 'מבחן' || !got.commit) bad(raw + ' -> ' + JSON.stringify(got));
+    else ok(raw + ' becomes מבחן (' + got.score + ')');
+  }
+  const split = learnRescore('מה ארכת', blob, { common });
+  if (split.text !== 'מערכת' || !split.commit || /^[והבלמ]/.test(split.text) && split.text !== 'מערכת') bad('מה ארכת -> ' + JSON.stringify(split));
+  else ok('מה ארכת becomes מערכת with no extra prefix');
   const gameAnthem = resolveHebrew('אם לא נמנון', '', blob, common);
   if (gameAnthem.text !== 'המנון' || !gameAnthem.candidates.includes('המנון')) bad('game אם לא נמנון -> ' + JSON.stringify({ text: gameAnthem.text, pool: gameAnthem.candidates }));
   else ok('the game hears אם לא נמנון as המנון');
@@ -95,6 +103,8 @@ else ok('greedy decode passes one options object to generate()');
 const pageSrc = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 if (!pageSrc.includes("diag('cap fresh after tts')") || pageSrc.includes('releaseTtsClip')) bad('capture path drifted');
 else ok('post-tts capture path is untouched');
+if (!pageSrc.includes('learnRescored') || !pageSrc.includes('!learnRescored')) bad('rescore is still snapped afterwards');
+else ok('a learn rescore is not passed through whisper snap');
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
@@ -263,6 +273,35 @@ try {
   });
   if (!typed.ok || typed.text !== 'המנון' || typed.typed !== 'המנון' || typed.display === 'none' || !typed.active || !typed.hist.includes('המנון')) bad('hebrew hidden before translation ' + JSON.stringify(typed));
   else ok('translation keeps המנון typed in the word row');
+
+  const micColors = await page.evaluate(() => {
+    const rgb = (el) => el ? getComputedStyle(el).backgroundColor : '';
+    const fg = (el) => el ? getComputedStyle(el).color : '';
+    const a = document.getElementById('mic0');
+    const b = document.getElementById('mic1');
+    a.classList.remove('on');
+    const idle = rgb(a);
+    a.classList.add('on');
+    const listening = rgb(a);
+    const listeningFg = fg(a);
+    a.classList.remove('on');
+    const learn = document.getElementById('learnMic');
+    const learnIdle = rgb(learn);
+    learn.classList.add('on');
+    const learnOn = rgb(learn);
+    learn.classList.remove('on');
+    const tr = document.getElementById('trMic');
+    const trIdle = rgb(tr);
+    tr.classList.add('on');
+    const trOn = rgb(tr);
+    tr.classList.remove('on');
+    return { idle, other: rgb(b), listening, listeningFg, learnIdle, learnOn, trIdle, trOn, fg: fg(a) };
+  });
+  const blue = 'rgb(30, 136, 255)', red = 'rgb(255, 91, 110)', white = 'rgb(255, 255, 255)';
+  if (micColors.idle !== blue || micColors.other !== blue || micColors.fg !== white || micColors.listening !== red || micColors.listeningFg !== white) bad('game mic colors ' + JSON.stringify(micColors));
+  else ok('game mic is blue when waiting and red while listening');
+  if (micColors.learnIdle !== blue || micColors.learnOn !== red || micColors.trIdle !== blue || micColors.trOn !== red) bad('learn/translation mic colors ' + JSON.stringify(micColors));
+  else ok('learning and translation mics use the same blue and red');
 } catch (err) {
   bad('run ' + (err && err.message || err));
 } finally {

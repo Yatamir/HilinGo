@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.25" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.26" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,13 +119,13 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 #trWord{margin:0;font-size:clamp(40px,12vw,68px);font-weight:800;line-height:1.15;color:var(--p1);white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
 #trWord.sentence{font-size:clamp(20px,5.5vw,40px);line-height:1.3}
 #trMark{margin:0;font-size:150px;font-weight:800;line-height:.9}
-#trMic{width:54px;height:54px;margin:4px auto 0;border-radius:50%;background:#E4D4FF;color:var(--p1);display:none;align-items:center;justify-content:center;font-size:26px;box-shadow:0 3px 0 #B794FF}
+#trMic{width:54px;height:54px;margin:4px auto 0;border-radius:50%;background:var(--blue);color:#fff;display:none;align-items:center;justify-content:center;font-size:26px;box-shadow:0 3px 0 #1565C0}
 #trMic.on{display:flex;width:auto;min-width:160px;height:56px;border-radius:28px;padding:0 16px;background:var(--bad);color:#fff;font-size:18px;font-weight:800;animation:micon .6s infinite alternate}
 #trTap.on{background:var(--bad);color:#fff;animation:micon .6s infinite alternate}
 #trRetry{margin:8px auto 0;min-height:48px;padding:12px 22px;border-radius:999px;background:var(--p1);color:#fff;font-weight:800;font-size:18px;box-shadow:0 3px 0 #3A1FA8}
 #trRetry.hidden{display:none}
 #trTap,#trSkip,#trRetry{position:relative;z-index:3;pointer-events:auto;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:rgba(107,44,255,.3)}
-#trTap{margin:10px auto 0;min-height:72px;min-width:200px;padding:16px 28px;border-radius:999px;background:var(--p1);color:#fff;font-weight:800;font-size:26px;box-shadow:0 4px 0 #3A1FA8;display:none}
+#trTap{margin:10px auto 0;min-height:72px;min-width:200px;padding:16px 28px;border-radius:999px;background:var(--blue);color:#fff;font-weight:800;font-size:26px;box-shadow:0 4px 0 #1565C0;display:none}
 #trTap.live{display:block;animation:trglow 1s ease-in-out infinite}
 #trSkip{margin:2px auto 0;min-height:44px;padding:8px 16px;border-radius:999px;background:#F6F2FF;color:var(--p1);font-weight:800;font-size:18px}
 #trSkip.hidden{display:none}
@@ -274,8 +274,8 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 .inputs input:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent)}
 
 /* mic: idle / listening pulse / heard */
-.mic{width:56px;height:56px;border-radius:50%;background:var(--c);color:#fff;font-size:26px;flex-shrink:0;box-shadow:0 4px 0 color-mix(in srgb, var(--c) 70%, #000),0 8px 16px color-mix(in srgb, var(--c) 35%, transparent);position:relative}
-.mic.on{animation:listenpulse .7s infinite;background:var(--bad);box-shadow:0 0 0 0 rgba(255,91,110,.55)}
+.mic{width:56px;height:56px;border-radius:50%;background:var(--blue);color:#fff;font-size:26px;flex-shrink:0;box-shadow:0 4px 0 #1565C0,0 8px 16px rgba(30,136,255,.35);position:relative}
+.mic.on{animation:listenpulse .7s infinite;background:var(--bad);color:#fff;box-shadow:0 0 0 0 rgba(255,91,110,.55)}
 #learnGuess{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 #learnGuess.hidden{display:none}
 #learnGuess p{margin:0;font-weight:800}
@@ -287,12 +287,12 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 @keyframes heardpop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
 .send{padding:0 16px;border-radius:14px;background:var(--c);color:#fff;font-size:18px;font-weight:700;box-shadow:0 3px 0 color-mix(in srgb, var(--c) 70%, #000)}
 .mic .ml{display:none}
-.mic.ptt{width:auto;min-width:56px;height:56px;border-radius:28px;padding:0 18px;font-size:22px;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:0 4px 0 color-mix(in srgb, var(--c) 70%, #000),0 8px 16px color-mix(in srgb, var(--c) 30%, transparent)}
+.mic.ptt{width:auto;min-width:56px;height:56px;border-radius:28px;padding:0 18px;font-size:22px;display:flex;align-items:center;gap:8px;white-space:nowrap;background:var(--blue);color:#fff;box-shadow:0 4px 0 #1565C0,0 8px 16px rgba(30,136,255,.3)}
 .mic.ptt .ml-off{display:inline;font-size:18px;font-weight:700}
-.mic.ptt.on{animation:micon .6s infinite alternate} @keyframes micon{to{box-shadow:0 0 0 6px rgba(255,91,110,.28)}}
+.mic.ptt.on{background:var(--bad);color:#fff;animation:micon .6s infinite alternate} @keyframes micon{to{box-shadow:0 0 0 6px rgba(255,91,110,.28)}}
 .mic.ptt.on .ml-off{display:none} .mic.ptt.on .ml-on{display:inline;font-size:18px;font-weight:700}
 .half.active .mic.ptt:not(.on){animation:micinv 1.2s infinite alternate}
-@keyframes micinv{to{box-shadow:0 0 0 6px #fff,0 0 0 9px var(--c),0 8px 16px color-mix(in srgb, var(--c) 30%, transparent)}}
+@keyframes micinv{to{box-shadow:0 0 0 6px #fff,0 0 0 9px var(--blue),0 8px 16px rgba(30,136,255,.3)}}
 #halves.n3 .mic.ptt,#halves.n4 .mic.ptt{width:auto;height:44px;padding:0 10px;font-size:18px}
 #halves.n3 .mic.ptt .ml,#halves.n4 .mic.ptt .ml{font-size:14px}
 #diag{font:11px/1.35 ui-monospace,Menlo,monospace;direction:ltr;text-align:left;background:#2A2152;color:#F6F2FF;padding:0;white-space:pre-wrap;max-height:16vh;max-height:22dvh;overflow:auto;flex-shrink:0}
@@ -665,8 +665,8 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
 .play-wave{display:none;align-items:center;flex-shrink:0}
 .half:has(.mic.on) .play-wave{display:inline-flex}
 #learnMic,#learnRepeatMic,.half .mic{-webkit-appearance:none;appearance:none;overflow:visible}
-#learn .mic.ptt{--c:#6B2CFF;height:56px;min-height:56px;min-width:150px;padding:0 14px;background:var(--c);color:#fff}
-#learn .mic.ptt.on{background:var(--bad);animation:micon .6s infinite alternate}
+#learn .mic.ptt{height:56px;min-height:56px;min-width:150px;padding:0 14px;background:var(--blue);color:#fff}
+#learn .mic.ptt.on{background:var(--bad);color:#fff;animation:micon .6s infinite alternate}
 #learn .mic.ptt .ml-off{display:inline;font-size:17px;font-weight:800}
 #learn .mic.ptt .ml-on{display:none}
 #learn .mic.ptt.on .ml-off{display:none}
@@ -841,11 +841,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.25"></script>
-<script src="words.js?v=4.13.25" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.25"></script>
-<script src="cat_hints.js?v=4.13.25"></script>
-<script src="learn_dict.js?v=4.13.25"></script>
+<script src="config.js?v=4.13.26"></script>
+<script src="words.js?v=4.13.26" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.26"></script>
+<script src="cat_hints.js?v=4.13.26"></script>
+<script src="learn_dict.js?v=4.13.26"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1209,7 +1209,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.25';
+const HILINGO_VERSION='4.13.26';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -3337,7 +3337,13 @@ function playIntro(){
       if(d && isFinite(d) && d>0.2) budget=Math.max(3000, Math.round(d*1000+800));
     }catch(_){}
     hold.timer=setTimeout(()=>{ if(introHold===hold) releaseIntro('timeout'); }, budget);
-    sessionForSpeak('intro');
+    // sessionForSpeak bails while introHold is set, so the clip used to start on
+    // whatever route was already active and iPhone played it with no sound.
+    try{ introAudio.muted=false; introAudio.volume=1; introAudio.playsInline=true; }catch(_){}
+    setAudioSession('playback', 'intro');
+    let session='none';
+    try{ session=sessionTypeNow(); }catch(_){}
+    diag('intro play muted='+(introAudio.muted?'1':'0')+' volume='+introAudio.volume+' session='+session);
     let played;
     try{ played=introAudio.play(); }
     catch(_){ if(introHold===hold) releaseIntro('error'); return; }
@@ -4407,6 +4413,7 @@ async function whisperListen(r){
   const t1=performance.now();
   let text='';
   let gameRescored=false;
+  let learnRescored=false;
   try{
     if(audio.length) text=await whisperBudget(asrMod.transcribe(audio, tag), 15000);
   }catch(e){
@@ -4423,12 +4430,12 @@ async function whisperListen(r){
     try{ choice=asrMod.learnRescore(cleaned, WG.heWords?WG.heWords():[], { common:commonHeWords() })||choice; }catch(e){ diag('learn rescore fail '+(e&&e.message||e)); }
     diag('learn rescore raw="'+cleaned+'" best="'+(choice.best||'')+'" score='+choice.score+' candidates='+choice.candidates+' ms='+Math.round(performance.now()-tRescore)+' full');
     audio=null;
-    if(choice.commit && choice.text && WG.isWord(choice.text)){ text=choice.text; }
+    if(choice.commit && choice.text && WG.isWord(choice.text)){ text=choice.text; learnRescored=true; }
     else if(choice.ask && choice.ask.length){
       if(dropped()){ diag('cap drop stale'); return; }
       showLearnChoices(choice.ask);
       return;
-    } else if(choice.text){ text=choice.text; }
+    } else if(choice.text){ text=choice.text; if(choice.commit) learnRescored=true; }
   }
   if(!exp && text && !learningNow && G && (G.lang==='he'||LANG==='he') && asrMod.resolveHebrew && asrMod.scoreTexts){
     const cleaned=String(text).replace(/[^\u05D0-\u05EA\s]/g,'').replace(/\s+/g,' ').trim();
@@ -4437,7 +4444,7 @@ async function whisperListen(r){
     // A hear that is already a real word stays that word. Do not swap it for a sound-alike.
     const everyday=one && asrMod.everydaySurface ? (asrMod.everydaySurface(one, commonHeWords())||'') : '';
     const known=!!(one && (everyday || WG.isWord(one)));
-    if(known){ text=everyday||one; diag('game rescore raw="'+one+'" best="'+text+'" score=exact candidates=0'); }
+    if(known){ text=everyday||one; gameRescored=true; diag('game rescore raw="'+one+'" best="'+text+'" score=exact candidates=0'); }
     else {
       let found={ text:'', candidates:[], tooShort:true };
       try{ found=asrMod.resolveHebrew(cleaned, '', WG.heWords?WG.heWords():[], commonHeWords())||found; }catch(_){}
@@ -4478,9 +4485,13 @@ async function whisperListen(r){
     whisperNotHeard();
     return;
   }
-  if(!exp && text && !gameRescored && !/\s/.test(text) && G && (G.lang==='he'||LANG==='he') && WG.snapHebrew){
+  // Learn and game rescore already chose the word. snapHebrew fits a chain letter and
+  // was turning מבחן into ובחן and מערכת into ומערכת after that choice.
+  if(!exp && text && !gameRescored && !learnRescored && !/\s/.test(text) && G && (G.lang==='he'||LANG==='he') && WG.snapHebrew){
     const snapped=WG.snapHebrew(text, G.required);
-    if(snapped && snapped!==text){ diag('whisper snap "'+text+'" -> "'+snapped+'"'); text=snapped; }
+    const prefixed=snapped && snapped!==text && snapped.length===text.length+1 && 'והבלמ'.includes(snapped[0]) && snapped.slice(1)===text;
+    if(snapped && snapped!==text && !prefixed){ diag('whisper snap "'+text+'" -> "'+snapped+'"'); text=snapped; }
+    else if(prefixed){ diag('whisper snap blocked "'+text+'" -> "'+snapped+'"'); }
     else if(!snapped){ whisperNotHeard(); return; }
   }
   text=whisperPreferExpected(text);

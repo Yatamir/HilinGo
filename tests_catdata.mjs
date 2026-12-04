@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.25 — category files, lazy load, and the Wikidata fallback.
+ * HilinGo v4.13.26 — category files, lazy load, and the Wikidata fallback.
  *   node tests_catdata.mjs
  */
 import { chromium } from 'playwright-core';

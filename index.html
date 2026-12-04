@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.23" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.24" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -840,11 +840,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.23"></script>
-<script src="words.js?v=4.13.23" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.23"></script>
-<script src="cat_hints.js?v=4.13.23"></script>
-<script src="learn_dict.js?v=4.13.23"></script>
+<script src="config.js?v=4.13.24"></script>
+<script src="words.js?v=4.13.24" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.24"></script>
+<script src="cat_hints.js?v=4.13.24"></script>
+<script src="learn_dict.js?v=4.13.24"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1208,7 +1208,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.23';
+const HILINGO_VERSION='4.13.24';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -3908,6 +3908,45 @@ function asrChoice(){
   if(isIOSDevice() && nativeRecognizer()) return 'whisper';
   return 'apple';
 }
+// The regular game on iPhone uses Apple's recognizer again (it hears Hebrew far
+// better than whisper-tiny) while nothing spoken has played in this page:
+// translation off, not learning, no spoken word yet. Any spoken clip makes
+// Apple's recognizer deaf on iOS, so from then on, and in translation and
+// learning, Whisper hears exactly as before. A failed Apple listen drops to
+// Whisper for the rest of the page session.
+let ttsEverPlayed=false, nativeGameOff='', nativeGameQuiet=0;
+function noteTtsPlayed(why){
+  if(ttsEverPlayed) return;
+  ttsEverPlayed=true;
+  diag('asr tts played '+(why||''));
+}
+function translateOnNow(){
+  return !!(MODE!=='learn' && TR && TR!==LANG);
+}
+function learnOpenNow(){
+  if(MODE==='learn') return true;
+  const l=$('#learn');
+  return !!(l && !l.classList.contains('hidden'));
+}
+function gameNativeBlock(){
+  if(!isIOSDevice()) return 'not-ios';
+  if(!nativeRecognizer()) return 'no-native';
+  if(/[?&]asr=whisper(?:&|$)/.test(location.search||'')) return 'forced';
+  if(learnOpenNow()) return 'learn';
+  if(translateOnNow()) return 'translation';
+  if(typeof trLock!=='undefined' && trLock) return 'challenge';
+  if(mediaPlayed || ttsEverPlayed || postTtsReadyAt) return 'after-tts';
+  if(nativeGameOff) return 'fallback-'+nativeGameOff;
+  return '';
+}
+function gameAsrChoice(){
+  const base=asrChoice();
+  if(base!=='whisper') return base;
+  return gameNativeBlock() ? 'whisper' : 'apple';
+}
+function nativeGameNow(){
+  return asrChoice()==='whisper' && gameAsrChoice()==='apple';
+}
 function shouldWarmWhisper(){
   const q=location.search||'';
   if(/[?&]asr=apple(?:&|$)/.test(q) || /[?&]asr=apple-reset(?:&|$)/.test(q)) return false;
@@ -4015,6 +4054,8 @@ function takeStream(stream){
 }
 function primeCapture(){
   if(asrChoice()!=='whisper') return;
+  // A held getUserMedia stream takes the mic away from Apple's recognizer on iOS.
+  if(nativeGameNow()) return;
   if(clipPlaying()){ diag('cap skip playback'); return; }
   const live=heldStreamNow();
   const bad=live && trackBad(live);
@@ -4106,6 +4147,17 @@ function noteMediaPlayed(){
   if(mediaPlayed) return;
   mediaPlayed=true;
   diag('asr media played');
+}
+// Everyday Hebrew words, in list order: the learn dictionary, then the hint words.
+// Rescoring prefers these over a rare dictionary form that sounds the same.
+let commonHeCache=null;
+function commonHeWords(){
+  if(commonHeCache) return commonHeCache;
+  const out=[];
+  try{ (window.LEARN_DICT||[]).forEach(row=>{ if(row&&row[1]) out.push(String(row[1])); }); }catch(_){}
+  try{ ((window.HILINGO_HINTS||{}).he||[]).forEach(item=>{ if(item&&item[0]) out.push(String(item[0])); }); }catch(_){}
+  if(out.length) commonHeCache=out;
+  return out;
 }
 function whisperLangTag(r){ return (r&&r.lang)||''; }
 function whisperNearSilent(recd){
@@ -4361,7 +4413,7 @@ async function whisperListen(r){
     const cleaned=String(text).replace(/[^\u05D0-\u05EA\s]/g,'').replace(/\s+/g,' ').trim();
     const tRescore=performance.now();
     let choice={ text:cleaned, best:'', score:'raw', candidates:0, commit:false, ask:[] };
-    try{ choice=asrMod.learnRescore(cleaned, WG.heWords?WG.heWords():[])||choice; }catch(e){ diag('learn rescore fail '+(e&&e.message||e)); }
+    try{ choice=asrMod.learnRescore(cleaned, WG.heWords?WG.heWords():[], { common:commonHeWords() })||choice; }catch(e){ diag('learn rescore fail '+(e&&e.message||e)); }
     diag('learn rescore raw="'+cleaned+'" best="'+(choice.best||'')+'" score='+choice.score+' candidates='+choice.candidates+' ms='+Math.round(performance.now()-tRescore)+' full');
     audio=null;
     if(choice.commit && choice.text && WG.isWord(choice.text)){ text=choice.text; }
@@ -4379,7 +4431,7 @@ async function whisperListen(r){
     if(known){ diag('game rescore raw="'+one+'" best="'+one+'" score=exact candidates=0'); text=one; }
     else {
       let found={ text:'', candidates:[], tooShort:true };
-      try{ found=asrMod.resolveHebrew(cleaned, '', WG.heWords?WG.heWords():[])||found; }catch(_){}
+      try{ found=asrMod.resolveHebrew(cleaned, '', WG.heWords?WG.heWords():[], commonHeWords())||found; }catch(_){}
       const pool=(found.candidates||[]).slice(0, 8);
       diag('game rescore raw="'+cleaned+'" skeleton="'+(found.skeleton||'')+'" candidates='+pool.join('|'));
       let choice=null;
@@ -4470,9 +4522,10 @@ function appleResetThen(r){
     }catch(_){ setTimeout(go, 200); }
   }, 300);
 }
-function startRecognizer(r){
-  const mode=asrChoice();
+function startRecognizer(r, engine){
+  const mode=engine||asrChoice();
   if(mode==='whisper'){ whisperListen(r); return null; }
+  if(engine && r) r.__whisper=false;
   if(mode==='apple-reset' && mediaPlayed && isIOSDevice()){ appleResetThen(r); return null; }
   diag('asr engine=apple');
   return appleStart(r);
@@ -4648,15 +4701,40 @@ function startRec(p,how){
   const r=takeEngine();
   if(!r){ setHeard(p,S.srNA); if(micEl) micEl.classList.remove('on'); return; }
   r.lang=S.speech; r.interimResults=true; r.maxAlternatives=5; r.continuous=false;
+  const engine=gameAsrChoice();
+  const nativeIOS=engine==='apple' && asrChoice()==='whisper';
+  if(isIOSDevice()) diag('asr game engine='+(engine==='whisper'?'whisper':'apple')+' '+(gameNativeBlock()||'native'));
+  let nativeT=0;
   rec=r; recFor=p; if(micArmP===p) micArmP=-1; $('#mic'+p).classList.add('on');
   lastStartUser=user; micSawStart=false; micArmedAt=performance.now();
   let lastAlts=null, done=false, stableT=null, deafT=null, sawSound=false, errShown=false, killed=false;
   const listening=()=>setHeard(p,(heardNote[p]?heardNote[p]+' · ':'')+S.listening);
   listening();
   const live=()=>sess===recSession && !done;
+  // Apple's recognizer failed or stayed deaf on iPhone: Whisper hears this turn and the rest of the page.
+  function nativeFallback(why){
+    if(!nativeIOS || !live() || lastAlts) return false;
+    nativeGameOff=why||'fail';
+    diag('asr native fallback '+nativeGameOff);
+    done=true; clearTimeout(stableT); clearTimeout(deafT); clearTimeout(nativeT);
+    stopRec();
+    setHeard(p, S.listening);
+    setTimeout(()=>{
+      if(challengeOwnsMic()||!G||G.over||paused||G.turn!==p||rec) return;
+      startRec(p, 'click');
+    }, 300);
+    return true;
+  }
+  function nativeQuiet(why){
+    if(!nativeIOS || sawSound || lastAlts) return;
+    nativeGameQuiet++;
+    diag('asr native quiet '+nativeGameQuiet+' '+why);
+    if(nativeGameQuiet>=2){ nativeGameOff='quiet'; diag('asr native off quiet'); }
+  }
   function finalize(alts, why){
     if(!live()) return;
-    done=true; clearTimeout(stableT); clearTimeout(deafT);
+    done=true; clearTimeout(stableT); clearTimeout(deafT); clearTimeout(nativeT);
+    if(nativeIOS && alts && alts.some(a=>String(a||'').trim())) nativeGameQuiet=0;
     const pick=pickWord(alts);
     diag('commit '+(pick||alts[0]||'')+' reason='+(why||'pause'));
     stopRec();                      // abort this session so its onend won't restart anything
@@ -4675,13 +4753,17 @@ function startRec(p,how){
     if(lastAlts){ finalize(lastAlts,''); return; }
     try{ r.stop(); }catch(_){ stopRec(); setHeard(p,S.micOff); } } };
   const L=n=>()=>{ diag(n); };
-  if(!micIsAuto() && asrChoice()!=='whisper'){
-    deafT=setTimeout(()=>{ if(!live()||whisperOwns||sawSound||lastAlts) return; diag('tap silence'); done=true; stopRec(); setHeard(p, S.tapAgain||S.tapToTalk||''); }, 5000);
+  if(!micIsAuto() && engine!=='whisper'){
+    deafT=setTimeout(()=>{ if(!live()||whisperOwns||sawSound||lastAlts) return; diag('tap silence'); nativeQuiet('tap silence'); done=true; stopRec(); setHeard(p, S.tapAgain||S.tapToTalk||''); }, 5000);
   }
-  r.onaudiostart=()=>{ diag('audiostart'); if(sess!==recSession) return; clearTimeout(deafT);
+  if(nativeIOS){
+    // No audio at all from Apple's recognizer: it is deaf, so let Whisper hear this turn.
+    nativeT=setTimeout(()=>{ if(live() && !sawSound && !lastAlts) nativeFallback('no-audiostart'); }, 2500);
+  }
+  r.onaudiostart=()=>{ diag('audiostart'); if(sess!==recSession) return; clearTimeout(deafT); clearTimeout(nativeT);
     setTimeout(()=>{ if(!killed){ gameLangOk=true; gameDeaf=0; diag('game live '+r.lang); } }, 400);
     if(!micIsAuto()){
-      deafT=setTimeout(()=>{ if(!live()||sawSound||lastAlts) return; diag('tap silence'); done=true; stopRec(); setHeard(p, S.tapAgain||S.tapToTalk||''); }, 5000);
+      deafT=setTimeout(()=>{ if(!live()||sawSound||lastAlts) return; diag('tap silence'); nativeQuiet('tap silence'); done=true; stopRec(); setHeard(p, S.tapAgain||S.tapToTalk||''); }, 5000);
       return;
     }
     deafT=setTimeout(()=>{ if(challengeOwnsMic()){ diag('skip no-sound, challenge'); return; } if(!live()||sawSound) return; diag('no sound '+DEAF_MS/1000+'s');
@@ -4732,6 +4814,8 @@ function startRec(p,how){
     diag('state error:'+code+(e&&e.message?' "'+e.message+'"':''));
     if(code==='aborted' && performance.now()-micArmedAt<500) killed=true;
     if(sess!==recSession) return;
+    if(nativeIOS && !done && ['not-allowed','service-not-allowed','audio-capture','network','language-not-supported','interrupted'].includes(code) && nativeFallback(code)) return;
+    if(nativeIOS && code==='no-speech') nativeQuiet('no-speech');
     const help=S.errs[code];
     if(code==='not-allowed'||code==='service-not-allowed'){
       done=true; clearTimeout(deafT); errShown=true;
@@ -4786,7 +4870,8 @@ function startRec(p,how){
     else restartLater(p);
   };
   diag('start() ['+(how||'?')+(window.event&&window.event.type?' in '+window.event.type:'')+'] '+r.lang);
-  const startErr=startRecognizer(r);
+  const startErr=startRecognizer(r, engine);
+  if(startErr && nativeIOS && nativeFallback('start-threw')) return;
   if(startErr){ diag('start threw: '+(startErr&&startErr.message||startErr)); rec=null; recFor=null; recCtl=null; $('#mic'+p).classList.remove('on'); setHeard(p,S.cantStart); }
   }, 0));
 }
@@ -6196,6 +6281,7 @@ function playTtsUrl(url){
       setTimeout(shut, 300);
     };
     a.onended=()=>{ noteMediaPlayed(); fin(true,'ended'); };
+    noteTtsPlayed('audio-url');
     a.onerror=()=>fin(false,'element-error');
     sessionForSpeak('audio-url');
     try{ a.src=url; }catch(e){ fin(false,'src'); return; }
@@ -6394,6 +6480,7 @@ async function playAudioOnly(text, langCode, gen){
 }
 function speakAloud(text, langCode, opts){
   const gen=++aloudGen;
+  noteTtsPlayed('speak');
   if(iosAudioOnly()){
     diag('tts mode audio-only');
     try{ learnLog('tts mode audio-only'); }catch(_){}

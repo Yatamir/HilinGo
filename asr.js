@@ -906,7 +906,7 @@ function skelDist(a, b){
   const d = edits(a, b, longer);
   return d / longer;
 }
-export function resolveHebrew(raw, letter, words){
+export function resolveHebrew(raw, letter, words, common){
   const tokens = heToks(raw).map(heFold);
   const joined = tokens.join('');
   const sk = hebSkeleton(joined);
@@ -924,7 +924,9 @@ export function resolveHebrew(raw, letter, words){
   };
   for (const place of HE_PLACES) push(place);
   if (words) for (const item of words) push(item);
-  hits.sort((a, b) => a.dist - b.dist || a.diff - b.diff || a.text.length - b.text.length);
+  const rank = commonRank(common);
+  const usual = (t) => rank.has(heFold(t.replace(/\s/g, ''))) ? 0 : 1;
+  hits.sort((a, b) => a.dist - b.dist || usual(a.text) - usual(b.text) || a.diff - b.diff || a.text.length - b.text.length);
   const place = hits.find(h => HE_PLACES.includes(h.text) && h.dist === 0 && (!letter || h.first === letter));
   const candidates = hits.map(h => h.text).slice(0, 8);
   return { text: place ? place.text : '', candidates, skeleton: sk, tooShort: false };
@@ -1123,13 +1125,94 @@ function dictSurface(words, folded, rawJoined){
   if (/[ךםןףץ]/.test(raw) && heFold(raw) === folded) return raw;
   return plain;
 }
-export function learnRescore(raw, words){
+// Everyday Hebrew words (the learn dictionary and the hint words), in list order.
+// The full game dictionary has many rare forms, so a rare exact hit like מרחת
+// should not beat the everyday word with the same sound, מערכת.
+let rankCache = { src: null, map: new Map() };
+function commonRank(common){
+  if (!common) return new Map();
+  if (common instanceof Map) return common;
+  if (rankCache.src === common) return rankCache.map;
+  const map = new Map();
+  let i = 0;
+  for (const item of common) {
+    const shown = String(item || '').trim();
+    const key = heFold(shown.replace(/\s/g, '')).replace(/[^\u05D0-\u05EA]/g, '');
+    if (key && !map.has(key)) map.set(key, { text: shown, at: i });
+    i++;
+  }
+  rankCache = { src: common, map };
+  return map;
+}
+// How far two folded Hebrew spellings are in sound. Letters that sound the same
+// (ח/כ, כ/ק, ט/ת, ס/ש, ב/ו, and the silent א/ע/ה/י between themselves) cost 0.5.
+// A silent letter added or dropped inside the word costs 0.5, but at the start or
+// the end it changes the word (ה the, ה/י endings), so it costs 1.5.
+const SOUND_MAX = 1;
+const SOUND_WEAK = { 'א': 1, 'ע': 1, 'ה': 1, 'י': 1 };
+const SOUND_PAIRS = { 'חכ': 0.5, 'כק': 0.5, 'טת': 0.5, 'סש': 0.5, 'בו': 0.5, 'חק': 1.5 };
+function subCost(x, y, first){
+  if (x === y) return 0;
+  // A first letter carries a prefix: ה (the) is heard, and ו (and) is not ב (in).
+  if (first && ((x === 'ה') !== (y === 'ה') || (x + y === 'בו' || x + y === 'וב'))) return 1.5;
+  if (SOUND_WEAK[x] && SOUND_WEAK[y]) return 0.5;
+  const k = x < y ? x + y : y + x;
+  return SOUND_PAIRS[k] != null ? SOUND_PAIRS[k] : 2;
+}
+function gapCost(ch, at, len){
+  if (!SOUND_WEAK[ch]) return 2;
+  return (at === 0 || at === len - 1) ? 1.5 : 0.5;
+}
+export function soundCost(a, b){
+  const A = heFold(a), B = heFold(b);
+  let prev = [0];
+  for (let j = 1; j <= B.length; j++) prev[j] = prev[j - 1] + gapCost(B[j - 1], j - 1, B.length);
+  for (let i = 1; i <= A.length; i++) {
+    const cur = [prev[0] + gapCost(A[i - 1], i - 1, A.length)];
+    for (let j = 1; j <= B.length; j++) {
+      cur[j] = Math.min(
+        prev[j] + gapCost(A[i - 1], i - 1, A.length),
+        cur[j - 1] + gapCost(B[j - 1], j - 1, B.length),
+        prev[j - 1] + subCost(A[i - 1], B[j - 1], i === 1 && j === 1)
+      );
+    }
+    prev = cur;
+  }
+  return prev[B.length];
+}
+// The everyday word that sounds the same as a 3+ letter hear: same consonant
+// skeleton (ע/א/ה/י dropped, ח=כ=ק, ט=ת, ס=ש, ב=ו, final letters folded), and a
+// sound cost of at most 1 (see soundCost). Returns '' when the hear is itself an everyday word.
+export function commonSoundAlike(raw, common){
+  const joined = heFold(String(raw || '').replace(/[^\u05D0-\u05EA]/g, ''));
+  if (joined.length < 3) return '';
+  const rank = commonRank(common);
+  if (!rank.size || rank.has(joined)) return '';
+  const sk = hebSkeleton(joined);
+  if (sk.length < 3) return '';
+  let best = null;
+  for (const [key, row] of rank) {
+    if (key.length < 3 || Math.abs(key.length - joined.length) > 1) continue;
+    if (hebSkeleton(key) !== sk) continue;
+    const d = soundCost(joined, key);
+    if (d > SOUND_MAX) continue;
+    if (!best || d < best.d || (d === best.d && row.at < best.at)) best = { text: row.text, d, at: row.at };
+  }
+  return best ? best.text : '';
+}
+export function learnRescore(raw, words, opts){
   const original = String(raw || '').replace(/[^\u05D0-\u05EA\s]/g, '').replace(/\s+/g, ' ').trim();
   const rawTokens = heToks(original);
   const joinedRaw = rawTokens.join('');
   const tokens = rawTokens.map(heFold);
   const joined = tokens.join('');
   if (!joined) return { text: original, best: '', score: 'none', candidates: 0, commit: false, ask: [] };
+  const common = opts && opts.common;
+  const skJoined = hebSkeleton(joined);
+  const place = joined.length >= 3 && skJoined.length >= 3 ? HE_PLACES.find(pl => hebSkeleton(pl) === skJoined) : '';
+  if (place) return { text: place, best: place, score: 'place', candidates: 1, commit: true, ask: [] };
+  const usual = commonSoundAlike(joined, common);
+  if (usual) return { text: usual, best: usual, score: 'sound', candidates: 1, commit: true, ask: [] };
   const exact = dictSurface(words, joined, joinedRaw);
   if (exact && heFold(exact.replace(/\s/g, '')) === joined) return { text: exact, best: exact, score: 0, candidates: 1, commit: true, ask: [] };
   const skHit = resolveHebrew(joined, joined[0], words);
@@ -1353,7 +1436,8 @@ async function greedyOrPipe(current, audio, features, hidden, tag){
   const started = Date.now();
   if (features && current.model && current.model.generate) {
     try {
-      const gen = await current.model.generate(features, greedyOptions(features, hidden, lang));
+      // generate() takes one options object. Passing the tensor first left input_features unset.
+      const gen = await current.model.generate(greedyOptions(features, hidden, lang));
       const seq = Array.isArray(gen) ? (gen[0] || gen) : (gen && (gen.sequences || gen));
       if (current.tokenizer && current.tokenizer.decode && seq) {
         const text = current.tokenizer.decode(seq, { skip_special_tokens: true });

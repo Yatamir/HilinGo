@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.27 — Apple hears the regular iPhone game, Hebrew sound-alike
+ * HilinGo v4.13.28 — Apple hears the regular iPhone game, Hebrew sound-alike
  * rescoring in learning, and a greedy decode that gets its input_features.
  *   node tests_hebrew.mjs
  */
@@ -10,7 +10,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { learnRescore, commonSoundAlike, soundCost, resolveHebrew, greedyOptions } from './asr.js';
+import { learnRescore, commonSoundAlike, soundCost, resolveHebrew, greedyOptions, hearChoice } from './asr.js';
 
 const problems = [];
 function bad(msg){ problems.push(msg); console.log('  FAIL', msg); }
@@ -87,6 +87,17 @@ for (const w of ['א', 'אב', 'מה', 'עד']) {
   const gameIm = resolveHebrew('עם לאון', '', blob, common);
   if (gameIm.text !== 'המנון' || !gameIm.candidates.includes('המנון') || !gameIm.candidates.includes('מלון')) bad('game עם לאון -> ' + JSON.stringify({ text: gameIm.text, pool: gameIm.candidates }));
   else ok('the game hears עם לאון as המנון and still offers מלון');
+  const name = hearChoice('אמנון', blob, common);
+  if (name.ask[0] !== 'המנון' || (name.commit && name.text !== 'המנון')) bad('אמנון -> ' + JSON.stringify(name));
+  else ok('אמנון offers המנון first (' + (name.commit ? 'commit' : 'picker ' + name.ask.join('|')) + ')');
+  const short = hearChoice('עם לא נ', blob, common);
+  if (short.commit || !short.ask.includes('המנון') || !short.ask.includes('מלון')) bad('עם לא נ -> ' + JSON.stringify(short));
+  else ok('עם לא נ asks המנון and מלון');
+  for (const raw of ['מלון', 'מבחן', 'מערכת', 'אחד', 'איך']) {
+    const got = hearChoice(raw, blob, common);
+    if (!got.commit || got.text !== raw || (got.ask && got.ask.length)) bad('auto ' + raw + ' -> ' + JSON.stringify(got));
+    else ok(raw + ' is committed with no picker');
+  }
   const gameScrap = resolveHebrew('עם לא', '', blob, common);
   const junk = ['אמלא', 'אמאל', 'אימל'];
   if (junk.includes(gameScrap.text) || (gameScrap.candidates || []).some(w => junk.includes(w))) bad('game עם לא -> ' + JSON.stringify({ text: gameScrap.text, pool: gameScrap.candidates }));
@@ -321,6 +332,29 @@ try {
   else ok('game mic is blue when waiting and red while listening');
   if (micColors.learnIdle !== blue || micColors.learnOn !== red || micColors.trIdle !== blue || micColors.trOn !== red) bad('learn/translation mic colors ' + JSON.stringify(micColors));
   else ok('learning and translation mics use the same blue and red');
+
+  await startGame('');
+  await page.evaluate(() => { TR = ''; });
+  const clock = await page.evaluate(() => G.timeLeft);
+  await page.evaluate(() => showGamePick(G.turn, ['המנון', 'מלון'], 'split'));
+  await page.waitForTimeout(500);
+  const picker = await page.evaluate(() => ({
+    open: !document.getElementById('gamePick').classList.contains('hidden'),
+    ask: document.getElementById('gamePickAsk').textContent,
+    chips: [...document.querySelectorAll('#gamePickBtns button')].map(b => b.textContent),
+    left: G.timeLeft,
+    log: document.getElementById('diagText').textContent || ''
+  }));
+  if (!picker.open || picker.ask !== 'התכוונת ל...?' || picker.chips[0] !== 'המנון' || picker.chips[picker.chips.length - 1] !== 'לא, שוב' || picker.left < clock - 0.25 || !picker.log.includes('pick shown המנון|מלון why=split')) bad('picker ' + JSON.stringify(picker));
+  else ok('the game picker offers המנון and does not run the clock');
+  await page.click('#gamePickBtns button');
+  const chosen = await page.evaluate(() => ({
+    hist: document.getElementById('history').textContent || '',
+    log: document.getElementById('diagText').textContent || '',
+    open: !document.getElementById('gamePick').classList.contains('hidden')
+  }));
+  if (chosen.open || !chosen.hist.includes('המנון') || !chosen.log.includes('pick chosen המנון')) bad('pick chosen ' + JSON.stringify(chosen));
+  else ok('tapping המנון commits it');
 } catch (err) {
   bad('run ' + (err && err.message || err));
 } finally {

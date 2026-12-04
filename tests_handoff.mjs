@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.27 — learning mode stops the Hebrew mic and waits before Italian.
+ * HilinGo v4.13.28 — learning mode stops the Hebrew mic and waits before Italian.
  *   node tests_handoff.mjs
  */
 import { chromium } from 'playwright-core';

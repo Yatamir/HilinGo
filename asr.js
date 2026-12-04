@@ -928,8 +928,18 @@ export function resolveHebrew(raw, letter, words, common){
   const usual = (t) => rank.has(heFold(t.replace(/\s/g, ''))) ? 0 : 1;
   hits.sort((a, b) => a.dist - b.dist || usual(a.text) - usual(b.text) || a.diff - b.diff || a.text.length - b.text.length);
   const place = hits.find(h => HE_PLACES.includes(h.text) && h.dist === 0 && (!letter || h.first === letter));
+  const trail = trailEveryday(raw, common);
+  if (trail) {
+    const at = hits.findIndex(h => h.text === trail);
+    if (at > 0) hits.unshift(hits.splice(at, 1)[0]);
+    else if (at < 0) hits.unshift({ text: trail, diff: 0, dist: 0, first: heFold(trail).replace(/[^\u05D0-\u05EA]/g, '')[0] || '' });
+  }
   const candidates = hits.map(h => h.text).slice(0, 8);
-  return { text: place ? place.text : '', candidates, skeleton: sk, tooShort: false };
+  if (trail && candidates[0] !== trail) {
+    candidates.unshift(trail);
+    if (candidates.length > 8) candidates.length = 8;
+  }
+  return { text: place ? place.text : (trail || ''), candidates, skeleton: sk, tooShort: false, score: !place && trail ? 'trail' : '' };
 }
 export function pickHebrew(raw, letter, scores){
   const letters = heFold(String(raw || '')).replace(/[^\u05D0-\u05EA]/g, '');
@@ -1122,7 +1132,9 @@ function dictSurface(words, folded, rawJoined){
     else plain = plain || shown;
   }
   if (finals) return finals;
-  if (/[ךםןףץ]/.test(raw) && heFold(raw) === folded) return raw;
+  // Keep a heard final letter only when a dictionary word really matched.
+  // Otherwise "אם לא נמנון" (final ם) was committed as a word that is not in the list.
+  if (/[ךםןףץ]/.test(raw) && heFold(raw) === folded && plain) return raw;
   return plain;
 }
 // Everyday Hebrew words (the learn dictionary and the hint words), in list order.
@@ -1200,6 +1212,67 @@ export function commonSoundAlike(raw, common){
   }
   return best ? best.text : '';
 }
+// The everyday spelling of a hear that is already in that list, or ''.
+export function everydaySurface(raw, common){
+  const joined = heFold(String(raw || '').replace(/[^\u05D0-\u05EA]/g, ''));
+  if (!joined) return '';
+  const row = commonRank(common).get(joined);
+  return row ? row.text : '';
+}
+// Whisper often splits a short word into prefix scraps plus a garbled tail
+// ("אם לא נמנון" for המנון). Those scraps are not a second word.
+function isFragToken(t){
+  const f = heFold(t);
+  // אם is spelled with a final mem; compare the folded letters.
+  return f === heFold('אם') || f === 'לא' || f === 'ה' || f === 'ל' || f === 'מ' || (f.length <= 2 && /^[הלמ]/.test(f));
+}
+function contentTail(tokens){
+  if (!tokens || tokens.length < 2) return '';
+  let i = 0;
+  while (i < tokens.length - 1 && isFragToken(tokens[i])) i++;
+  const rest = tokens.slice(i);
+  return rest.length === 1 ? rest[0] : '';
+}
+function tailSeeds(tokens){
+  const tail = contentTail(tokens);
+  if (!tail) return [];
+  const seeds = [];
+  const add = (s) => { if (s && s.length >= 3 && seeds.indexOf(s) < 0) seeds.push(s); };
+  add(tail);
+  let t = tail;
+  for (let n = 0; n < 3; n++) {
+    let next = '';
+    if (t.startsWith(heFold('אם')) && t.length >= 5) next = t.slice(2);
+    else if ('הלמ'.includes(t[0] || '') && t.length >= 5) next = t.slice(1);
+    else break;
+    add(next);
+    t = next;
+  }
+  // One consonant Whisper stuck on the front: נמנון → מנון, then ה+מנון = המנון.
+  if (tail.length >= 5) add(tail.slice(1));
+  return seeds;
+}
+// Everyday word restored from a prefix-fragment hear. '' when the hear is a real phrase.
+export function trailEveryday(raw, common){
+  const tokens = heToks(raw).map(heFold);
+  const rank = commonRank(common);
+  if (!rank.size) return '';
+  let best = null;
+  for (const seed of tailSeeds(tokens)) {
+    const exact = rank.get(seed);
+    if (exact) {
+      if (!best || best.d > 0 || exact.at < best.at) best = { text: exact.text, at: exact.at, d: 0 };
+      continue;
+    }
+    if (seed.length < 4) continue;
+    for (const pre of ['ה', 'ל', 'מ']) {
+      const row = rank.get(pre + seed);
+      if (!row) continue;
+      if (!best || best.d > 1 || (best.d === 1 && row.at < best.at)) best = { text: row.text, at: row.at, d: 1 };
+    }
+  }
+  return best ? best.text : '';
+}
 export function learnRescore(raw, words, opts){
   const original = String(raw || '').replace(/[^\u05D0-\u05EA\s]/g, '').replace(/\s+/g, ' ').trim();
   const rawTokens = heToks(original);
@@ -1208,11 +1281,17 @@ export function learnRescore(raw, words, opts){
   const joined = tokens.join('');
   if (!joined) return { text: original, best: '', score: 'none', candidates: 0, commit: false, ask: [] };
   const common = opts && opts.common;
+  // A hear that is already an everyday or translation-dictionary word is kept.
+  // מבחן must not become מוכן. A rare game-only form can still yield below.
+  const heard = commonRank(common).get(joined);
+  if (heard) return { text: heard.text, best: heard.text, score: 'exact', candidates: 1, commit: true, ask: [] };
   const skJoined = hebSkeleton(joined);
   const place = joined.length >= 3 && skJoined.length >= 3 ? HE_PLACES.find(pl => hebSkeleton(pl) === skJoined) : '';
   if (place) return { text: place, best: place, score: 'place', candidates: 1, commit: true, ask: [] };
   const usual = commonSoundAlike(joined, common);
   if (usual) return { text: usual, best: usual, score: 'sound', candidates: 1, commit: true, ask: [] };
+  const trailed = trailEveryday(original, common);
+  if (trailed) return { text: trailed, best: trailed, score: 'trail', candidates: 1, commit: true, ask: [] };
   const exact = dictSurface(words, joined, joinedRaw);
   if (exact && heFold(exact.replace(/\s/g, '')) === joined) return { text: exact, best: exact, score: 0, candidates: 1, commit: true, ask: [] };
   const skHit = resolveHebrew(joined, joined[0], words);

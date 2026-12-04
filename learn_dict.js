@@ -24,6 +24,7 @@ window.LEARN_DICT=[
 ["saturday","שבת","sábado","zaterdag","sábado","sabato"],
 ["inheritance","נחלה","herança","erfenis","herencia","eredità"],
 ["anthem","המנון","hino","volkslied","himno","inno"],
+["exam","מבחן","exame","toets","examen","esame"],
 ["spokesperson","דובר","porta-voz","woordvoerder","portavoz","portavoce"],
 ["sheep","כבשה","ovelha","schaap","oveja","pecora"],
 ["sad","עצוב","triste","verdrietig","triste","triste"],

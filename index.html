@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="preload" href="audio/hilingo.mp3?v=4.13.30" as="audio">
+<link rel="preload" href="audio/hilingo.mp3?v=4.13.31" as="audio">
 <meta name="apple-mobile-web-app-title" content="HilinGo">
 <meta name="theme-color" content="#3A1FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +55,9 @@ button{font-family:inherit;cursor:pointer;border:none}
 #start #intro{color:var(--muted);font-size:17px}
 #silentHint{max-width:680px;margin:10px auto 0;text-align:center;font-size:15px;font-weight:800;line-height:1.35;color:#7A4B00;background:#FFF3C4;border:2px dashed #FDCB6E;border-radius:14px;padding:8px 12px}
 #silentHint.hidden{display:none}
-#silentOv{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px max(16px,env(safe-area-inset-bottom));pointer-events:none}
+#silentOv{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px max(16px,env(safe-area-inset-bottom));pointer-events:none;opacity:1;transition:opacity .4s ease}
+#silentOv.out{opacity:0}
+#silentOv.out #silentCard{pointer-events:none}
 #silentOv.hidden{display:none!important}
 #silentCard{pointer-events:auto;width:min(92vw,420px);background:#fff;border:3px solid #FFE566;border-radius:24px;padding:18px 16px 14px;text-align:center;box-shadow:0 16px 40px rgba(42,33,82,.22);display:flex;flex-direction:column;gap:10px}
 #silentText{margin:0;font-size:20px;font-weight:800;line-height:1.35;color:#2A2152}
@@ -847,11 +849,11 @@ label.chk input{accent-color:var(--p1);width:16px;height:16px}
   </div>
 </div>
 
-<script src="config.js?v=4.13.30"></script>
-<script src="words.js?v=4.13.30" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
-<script src="hints.js?v=4.13.30"></script>
-<script src="cat_hints.js?v=4.13.30"></script>
-<script src="learn_dict.js?v=4.13.30"></script>
+<script src="config.js?v=4.13.31"></script>
+<script src="words.js?v=4.13.31" onerror="__showErr('words.js לא נטען – המילון חסר')"></script>
+<script src="hints.js?v=4.13.31"></script>
+<script src="cat_hints.js?v=4.13.31"></script>
+<script src="learn_dict.js?v=4.13.31"></script>
 <script>
 /* ======================= LOGIC (pure, testable) ======================= */
 // Languages: he (default, 22 letters, finals folded), en / nl / pt (A–Z; diacritics folded, incl. á/à/â/ã/é/ê/í/ó/ô/õ/ú/ç → base letter; Dutch IJ = I + J).
@@ -1215,7 +1217,7 @@ const WG = (()=>{
     addCustomWord, removeCustomWord, customWords, isInactive, chainLetter, snapHebrew, nearHebrew, heWords:()=>DICTS.he||[] };
 })();
 window.WG = WG;
-const HILINGO_VERSION='4.13.30';
+const HILINGO_VERSION='4.13.31';
 window.HILINGO_VERSION=HILINGO_VERSION;
 function paintAppVersion(){
   const meta=document.querySelector('meta[name="hilingo-version"]');
@@ -3207,6 +3209,7 @@ function startGame(){
   if(LANG!=='he' && !WG.hasDict(LANG)){ ensureDict(LANG).then(ok=>{ if(ok){ updateGo(); startGame(); } }); return; }
   if(soloRunning) stopSoloClock(false);
   WG.setLang(LANG);
+  showSilentCard();
   G=WG.newGame({seconds, players:NPLAYERS, names:range(NPLAYERS).map(playerName)});
   pendingOverride=[null,null,null,null]; heardNote=['','','',''];
   resetDisrupt();
@@ -3400,14 +3403,28 @@ function paintSilentCard(){
   const ok=$('#silentOk'); if(ok) ok.textContent=(S&&S.silentOk)||'OK';
   const hide=$('#silentHide'); if(hide) hide.textContent=(S&&S.silentHide)||'';
 }
+let silentNoticeTimer=0, silentFadeTimer=0, silentNoticeGen=0;
 function showSilentCard(){
   if(!isIOSDevice() || silentDismissed()) return;
   paintSilentCard();
-  const ov=$('#silentOv'); if(ov) ov.classList.remove('hidden');
+  const ov=$('#silentOv'); if(!ov) return;
+  const gen=++silentNoticeGen;
+  clearTimeout(silentNoticeTimer); clearTimeout(silentFadeTimer);
+  ov.classList.remove('hidden','out');
+  silentNoticeTimer=setTimeout(()=>{ if(gen===silentNoticeGen) hideSilentCard(false); }, 5000);
 }
 function hideSilentCard(remember){
-  const ov=$('#silentOv'); if(ov) ov.classList.add('hidden');
+  clearTimeout(silentNoticeTimer); silentNoticeTimer=0;
+  const ov=$('#silentOv'); if(!ov) return;
   if(remember){ try{ localStorage.setItem(SILENT_KEY,'1'); }catch(_){} }
+  if(ov.classList.contains('hidden') || ov.classList.contains('out')) return;
+  ov.classList.add('out');
+  const gen=silentNoticeGen;
+  silentFadeTimer=setTimeout(()=>{
+    if(gen!==silentNoticeGen) return;
+    ov.classList.add('hidden');
+    ov.classList.remove('out');
+  }, 420);
 }
 $('#silentOk').onclick=()=>hideSilentCard(false);
 $('#silentHide').onclick=()=>hideSilentCard(true);
@@ -3415,7 +3432,6 @@ $('#go').onclick=()=>{
   primeTtsElement();
   warmWhisper();
   playIntro();
-  showSilentCard();
   if(MODE==='learn') startLearn(); else startGame();
   const wake=()=>{ unlockTts(); };
   if(introHold && !introHold.done){
@@ -6872,6 +6888,7 @@ function replayLearn(){
   speak();
 }
 function startLearn(){
+  showSilentCard();
   learnGen++;
   learnAfterIntro=null;
   showLearnShell();

@@ -1,5 +1,5 @@
 /**
- * HilinGo v4.13.30 — silent-switch hint, and the Safari audio session around speech and the mic.
+ * HilinGo v4.13.31 — silent-switch hint, and the Safari audio session around speech and the mic.
  *   node tests_silent.mjs
  */
 import { chromium } from 'playwright-core';
@@ -79,6 +79,7 @@ try {
     if (shown.hidden || !shown.text.includes('Turn off silent mode') || shown.ok !== 'OK') bad('card ' + JSON.stringify(shown));
     else ok('starting learn mode shows the reminder card');
     await page.click('#silentOk');
+    await page.waitForFunction(() => document.getElementById('silentOv').classList.contains('hidden'));
     const afterOk = await page.evaluate(() => ({
       hidden: document.getElementById('silentOv').classList.contains('hidden'),
       saved: localStorage.getItem('hilingo_silent_v4117'),
@@ -87,6 +88,7 @@ try {
     else ok('OK closes the card and does not save a dismissal');
     await page.evaluate(() => showSilentCard());
     await page.click('#silentHide');
+    await page.waitForFunction(() => document.getElementById('silentOv').classList.contains('hidden'));
     const gone = await page.evaluate(() => ({
       hidden: document.getElementById('silentOv').classList.contains('hidden'),
       saved: localStorage.getItem('hilingo_silent_v4117'),
